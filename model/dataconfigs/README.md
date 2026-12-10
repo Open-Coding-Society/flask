@@ -111,28 +111,36 @@ The rules of the Jarvis API (`/api/jarvis`, `api/jarvis_api.py`), read by `model
 
 One file that answers "who may call this?" for every request the app has. A request is written
 `"METHOD route"`, with the route as Flask knows it: `"GET /api/id"`, `"POST /api/user/<string:uid>/verify"`.
-Every request is in exactly one of these lists. **A request in none of them is one nobody may make.**
+The file is short on purpose: a request that needs an account is given by a **path and a method**, and that covers
+every path under it until a deeper path says something else. Requests that anyone may make are written out by
+themselves, so a new route can never become open by sitting under a path.
 
-| List | Who may make the request |
+| Key | What it holds |
 |---|---|
-| `public` | Anyone, with or without an account, on purpose: the home page, login, sign-up. |
+| `enforce` | The callers the file is enforced for (see below). |
+| `groups` | Names for sets of roles, such as `staff` for Admin and Teacher. Every role must be one `account_types.json` has. `signed_in` is built in: any active account. |
+| `free` | Anyone, with or without an account, on purpose: the home page, login, sign-up. |
 | `public_restricted` | Anyone, on purpose, but the route runs code or spends a provider's credit. Nothing goes here until it has been reviewed to run in a sandbox and under a rate limit. Empty today. |
-| `legacy_open` | Anyone, because it has always been so and nobody has yet decided that it should be. Groups of requests, each with an `owner`. The aim is for this list to get shorter: each request moves to `public`, or to a list that needs an account. |
+| `legacy_open` | Anyone, because it has always been so and nobody has yet decided that it should be. Groups of requests, each with an `owner`. The aim is for this list to get shorter: each request moves to `free`, or gets a path rule that needs an account. |
 | `device_key` | A device that sends the device key. The route checks the key. |
 | `session` | A page behind the Flask session login. |
-| `signed_in` | Any active account. |
-| `roles` | For each role, the requests only some roles may make. A request for Teachers and Admins is in both lists. |
+| `open_in_development` | Requests that are open while `IS_PRODUCTION` is not true. Each must also be given a group or `signed_in` by `paths`, which says who may make it in production. |
+| `paths` | For a path, the group (or `signed_in`) that may make each method on it and on everything under it. A variable is written `{}`: `"/api/user/{}": { "POST": "staff" }`. |
+
+**How a request is read.** The most specific line that matches decides: the longest path, and between two of one
+length, the one with a fixed segment where the other has a variable. Each method is read on its own. A path covers
+whole segments, so `/api/user` does not cover `/api/users`. **A request that no line matches is one nobody may make.**
+A route under a path takes that path's group, so a new route needs no entry when the group above it is right for it.
+
+**Nothing is open by sitting under a path.** A path rule can only name `signed_in` or a group. A request anyone may
+make, a session page and a device route are each written out one by one, and cover nothing under them.
 
 **What is still in `legacy_open`:** the NPC game's five requests (`/api/ainpc/...`), which the game builder needs for
 visitors with no account, and `POST /api/feedback/`, which the feedback form allows from "Anonymous". Both spend
 something (a provider's credit, a GitHub issue), so they move to `public_restricted` once they have a rate limit.
-Everything else that was here has been sorted into `public`, `signed_in` or `roles`.
 
 A rule about whose record a route may touch is not in this file. `GET /api/feedback/user/<uid>` is `signed_in`, and
 the route itself returns 403 unless the account is that uid or an Admin.
-
-`open_in_development` is not a list of its own kind: it names requests that are open while `IS_PRODUCTION`
-is not true. Each must also be in `signed_in` or `roles`, which says who may make it in production.
 
 **Every request is checked against this file before it reaches a route** (`api/access.py`). The guards on the
 routes stay, and a check written inside a route (an account may change only its own record) stays in the route.
@@ -146,20 +154,22 @@ What the check does with its decision depends on `enforce`:
 
 Once a caller is in `enforce`, the file is what decides for them:
 
-- **A route in no list refuses them**, even if the route itself has no guard. A new route cannot be open by accident.
-- **Moving an entry closes a route** with no change to the code: a `legacy_open` request moved to
-  `signed_in` now needs a login. Opening a route that has a guard takes a change to the guard as well, and
-  `verify_permissions.py` reports the two disagreeing until it is made.
+- **A route that no line matches refuses them**, even if the route itself has no guard. A route under a path takes
+  the path's group, which is `signed_in` for most of `/api`.
+- **Giving a path a group closes a route** with no change to the code: a `legacy_open` request moved out of that list
+  and given `signed_in` under `paths` now needs a login. Opening a route that has a guard takes a change to the
+  guard as well, and `verify_permissions.py` reports the two disagreeing until it is made.
 
 In shadow mode a mistake in the check is logged and the request goes on, so the check cannot be the reason a
 request fails.
 
-The loader refuses a request that is in two lists, a role that `account_types.json` does not have, an entry
+The loader refuses a request in two lists or said twice, a path rule that names a group the file does not have (or
+tries to open something), a group with a role that `account_types.json` does not have or that no path uses, an entry
 that is not `"METHOD /route"`, and a `legacy_open` group with no owner.
 
 `python scripts/verify/verify_permissions.py` is the check to run whenever a route is added or changed. It fails when:
 
-- a route has no entry, or an entry has no route;
+- a route is covered by no line, or a line decides no route;
 - the file and the guard on a route say different things, in development or in production. Once `enforce`
   names every caller the file may hold a route tighter than its guard does (that is how a route is closed from
   data); it may never be looser;
@@ -173,6 +183,9 @@ route as every kind of caller, in development and production mode, once in shado
 for everyone, and fails if any answer differs, except for the requests the file holds tighter than their guard on
 purpose (`HELD_TIGHTER` in the script): those may change only to a 401 or 403 from the check, and the list must be exact.
 It takes about four minutes.
+
+**Paths in tests.** A path or route made up for a check starts with `fake-test`, so that nobody takes it for a route
+of the app.
 
 ## What the sign-up page is told
 
@@ -189,10 +202,10 @@ never ends up with nothing to choose.
 3. **Rename a role** (say `Teacher` becomes `Instructor`): change it in `staff_roles`, in the type, and in
    the accounts already saved (a database update: roles are stored on each account). Code does not name
    the roles, so that is all.
-4. **Add or change a route:** add its request to the list that says who may make it in `permissions.json`,
-   and guard the route to match (`@token_required()` for `signed_in`, `@token_required([...])` for `roles`).
-   `python scripts/verify/verify_permissions.py` fails until the two agree. A new route goes in `public` only when it
-   is meant for people with no account, and never in `legacy_open`.
+4. **Add or change a route:** guard the route (`@token_required()` for `signed_in`, `@token_required([...])` for
+   roles). If the path above it already gives the right group, that is all. Otherwise add a line to `paths` for it.
+   `python scripts/verify/verify_permissions.py` fails until the file and the guard agree. A new route goes in `free`
+   only when it is meant for people with no account, and never in `legacy_open`.
 5. **Run the checks** from the repo root, each against a throwaway database:
    `python scripts/verify/verify_signup_options.py` (what the form is told),
    `python scripts/verify/verify_account_admin.py`,

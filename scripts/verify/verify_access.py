@@ -10,8 +10,8 @@ model/dataconfigs/permissions.json changes no answer the app gives today.
   3. The same calls with the file enforced for everyone, and enforced as the file is committed when that is
      something in between: every answer is the same as in shadow mode, except that a caller the file does not let
      make a request in HELD_TIGHTER is now refused, 401 or 403. This is the gate for turning enforcement on.
-  4. What only enforcement gives: a route that is in no list refuses everyone, and an open route is closed by
-     moving its entry, with no change to the code.
+  4. What only enforcement gives: a route that no line of the file covers refuses everyone, a new route under a path
+     takes that path's group, and an open route is closed by giving its path a group, with no change to the code.
 
 Every call is made by scripts/rbac/rbac_prober.py on a throwaway copy of the app, with no network and no provider keys.
 
@@ -165,7 +165,7 @@ def small_app_checks():
     def refuses_by_itself():
         return {"message": "no"}, 401
 
-    @app.route("/api/not-in-the-file", methods=["GET", "POST"])
+    @app.route("/fake-test/not-in-the-file", methods=["GET", "POST"])
     def not_listed():
         return "answered"
 
@@ -203,11 +203,11 @@ def small_app_checks():
     response = call("/api/id", ["Admin"])
     check("enforced for another caller only: an anonymous caller is still in shadow mode", response.status_code == 200 and len(log.messages) == 1)
 
-    response = call("/api/not-in-the-file", [])
-    check("a request in no list is logged in shadow mode", response.status_code == 200 and "not in permissions.json" in log.messages[0], str(log.messages))
-    response = call("/api/not-in-the-file", ["anonymous"])
-    check("enforced: a request in no list is refused, and the answer says why", response.status_code == 401 and "permissions.json" in response.get_json()["message"])
-    check("every method of a route is its own request", call("/api/not-in-the-file", ["anonymous"], "POST").status_code == 401)
+    response = call("/fake-test/not-in-the-file", [])
+    check("a request that no line of the file covers is logged in shadow mode", response.status_code == 200 and "not in permissions.json" in log.messages[0], str(log.messages))
+    response = call("/fake-test/not-in-the-file", ["anonymous"])
+    check("enforced: a request that no line covers is refused, and the answer says why", response.status_code == 401 and "permissions.json" in response.get_json()["message"])
+    check("every method of a route is its own request", call("/fake-test/not-in-the-file", ["anonymous"], "POST").status_code == 401)
 
     response = call("/api/id", ["anonymous"], "OPTIONS")
     check("a CORS preflight is never refused: it carries no login", response.status_code == 200)
@@ -346,28 +346,40 @@ def main():
         check("the file as committed is at one of the two ends already compared: " + ("shadow mode" if not committed else "enforced for everyone"), True)
 
     # ---- 4. what only enforcement gives
-    marker = "/api/verify-access-unlisted"
+    # FAKE TEST ROUTES: neither is a route of this app. The first is under no path of the file, the second under /api.
+    marker = "/fake-test-verify-access-unlisted"
+    covered = "/api/fake-test-verify-access-covered"
     with open(os.path.join(REPO, "main.py"), encoding="utf-8") as fh:
-        main_with_a_new_route = fh.read() + f"\n\n@app.route('{marker}')\ndef verify_access_unlisted():\n    return 'a new route with no guard and no entry'\n"
+        main_with_a_new_route = fh.read() + (f"\n\n@app.route('{marker}')\ndef verify_access_unlisted():\n    return 'a new route with no guard and no line'\n"
+                                            f"\n\n@app.route('{covered}')\ndef verify_access_covered():\n    return 'a new route with no guard under a path'\n")
 
     def by_caller(overlay, only):
         return {r["caller"]: r for r in prober.probe_project(["production"], only=only, overlay=overlay)}
 
     new_route = by_caller({"main.py": main_with_a_new_route, POLICY: policy(enforce=everyone())}, marker)
-    check("deny by default: a new route with no guard and no entry refuses every caller, 401 without an account and 403 with one",
+    check("deny by default: a new route that no line of the file covers refuses every caller, 401 without an account and 403 with one",
           new_route["anonymous"]["status"] == 401 and new_route["invalid_token"]["status"] == 401
           and all(new_route[c]["status"] == 403 for c in ("guest", "user", "mentor", "teacher", "admin", "inactive_mentor")), str({c: r["status"] for c, r in new_route.items()}))
     new_route = by_caller({"main.py": main_with_a_new_route, POLICY: policy(enforce=[])}, marker)
-    check("in shadow mode the same route answers, and the decision says it is in no list",
+    check("in shadow mode the same route answers, and the decision says no line covers it",
           new_route["anonymous"]["status"] == 200 and new_route["anonymous"]["decision"] == {"allow": False, "why": "not in permissions.json", "caller": "anonymous"})
+    under_a_path = by_caller({"main.py": main_with_a_new_route, POLICY: policy(enforce=everyone())}, covered)
+    check("a new route with no guard under a path takes the path's group: 401 without an account, answered for every signed-in role",
+          under_a_path["anonymous"]["status"] == 401 and under_a_path["invalid_token"]["status"] == 401
+          and all(under_a_path[c]["status"] == 200 for c in ("user", "mentor", "teacher", "admin")), str({c: r["status"] for c, r in under_a_path.items()}))
     new_route = by_caller({"main.py": main_with_a_new_route, POLICY: policy(enforce=["anonymous"])}, marker)
     check("enforced for anonymous only: anonymous is refused, a signed-in caller is still in shadow mode",
           new_route["anonymous"]["status"] == 401 and new_route["user"]["status"] == 200 and new_route["admin"]["status"] == 200)
 
     def move(request, source, target):
+        """Close a legacy_open request: take it out of its list and give its path to signed_in or to the group of one role."""
+        method, route = request.split(" ", 1)
+
         def change(data):
-            (data["legacy_open"][0]["requests"] if source == "legacy_open" else data[source]).remove(request)
-            (data["roles"][target[6:]] if target.startswith("roles.") else data[target]).append(request)
+            assert source == "legacy_open"
+            data["legacy_open"][0]["requests"].remove(request)
+            group = next(name for name, roles in data["groups"].items() if roles == [target[6:]]) if target.startswith("roles.") else target
+            data["paths"].setdefault(route, {})[method] = group
         return change
 
     # a request that is still in legacy_open: the NPC game's connection test, which answers whoever asks
