@@ -39,10 +39,17 @@ def check(label, cond, detail=""):
 
 # ---------------------------------------------------------------- the rules, each usable on its own
 
-def coverage_problems(app_requests, listed):
-    """Requests the app answers that the file does not list, and listed requests the app does not answer."""
-    return [f"{r} is not in permissions.json" for r in sorted(set(app_requests) - set(listed))] + \
-           [f"{r} is in permissions.json and the app has no such route" for r in sorted(set(listed) - set(app_requests))]
+def coverage_problems(app_requests, deciding_line, line_names):
+    """Requests the app answers that no line of the file covers, and lines of the file that decide no request of the app."""
+    problems, decided = [], set()
+    for request in sorted(app_requests):
+        method, route = request.split(" ", 1)
+        line = deciding_line(method, route)
+        if line is None:
+            problems.append(f"{request} is not covered by permissions.json")
+        else:
+            decided.add(line)
+    return problems + [f"{name} decides no request of the app" for name in sorted(set(line_names) - decided)]
 
 
 def no_looser(data, code):
@@ -106,51 +113,83 @@ def main():
             return words in str(error)
         return False
 
+    def example(group):
+        """A path of the file with no variable in it, and a method on it, for this group."""
+        return next((path, method) for path, methods in data["paths"].items() if "{}" not in path
+                    for method, who in methods.items() if who == group)
+
     try:
         permissions._check(copy.deepcopy(data), roles)
         check("the file as it is passes the loader's checks", True)
     except ValueError as error:
         check("the file as it is passes the loader's checks", False, str(error))
-    guarded, public = data["signed_in"][0], data["public"][0]
-    check("a missing list is refused", refused(lambda d: d.pop("session"), "session is missing"))
-    check("a list the file does not have is refused, so a misspelt name is not ignored", refused(lambda d: d.update(pubilc=[]), "pubilc is not a list"))
+    free, signed_in, staff, admin = data["free"][0], example("signed_in"), example("staff"), example("admin")
+    signed_in_request = f"{signed_in[1]} {signed_in[0]}"
+    check("a missing key is refused", refused(lambda d: d.pop("session"), "session is missing"))
+    check("a key the file does not have is refused, so a misspelt name is not ignored", refused(lambda d: d.update(pubilc=[]), "pubilc is not a key"))
     for bad in ("GET api/id", "FETCH /api/id", "/api/id", 5):
-        check(f"an entry that is not 'METHOD /route' is refused: {bad!r}", refused(lambda d: d["signed_in"].append(bad), "must be a list of 'METHOD /route'"))
-    check("the same request twice in one list is refused", refused(lambda d: d["signed_in"].append(guarded), "twice"))
-    check("a request in two lists is refused: it would be both guarded and open", refused(lambda d: d["public"].append(guarded), "it can be in only one"))
-    check("a request in a role's list and in signed_in is refused", refused(lambda d: d["roles"]["Admin"].append(guarded), "it can be in only one"))
-    check("a request in legacy_open and in public is refused", refused(lambda d: d["legacy_open"][0]["requests"].append(public), "it can be in only one"))
-    check("a request may be in several roles' lists", not refused(lambda d: d["roles"].setdefault("Mentor", []).append(d["roles"]["Admin"][0]), ""))
-    check("a role that is not in account_types.json is refused", refused(lambda d: d["roles"].update(Principal=[]), "Principal, which is not a role"))
-    check("a request open in development must say who may make it in production", refused(lambda d: d["open_in_development"].append(public), "open in development"))
+        check(f"an entry that is not 'METHOD /route' is refused: {bad!r}", refused(lambda d: d["free"].append(bad), "must be a list of 'METHOD /route'"))
+    check("the same request twice in one list is refused", refused(lambda d: d["free"].append(free), "twice"))
+    check("a request in two lists is refused: it would be both open and a device route", refused(lambda d: d["device_key"].append(free), "it can be in only one"))
+    check("a request in free and in paths is refused: it would be both open and guarded", refused(lambda d: d["free"].append(signed_in_request), "it can be in only one"))
+    check("a request in legacy_open and in free is refused", refused(lambda d: d["legacy_open"][0]["requests"].append(free), "it can be in only one"))
+    check("a path rule can not open anything: free is where an open request is written", refused(lambda d: d["paths"][signed_in[0]].update({signed_in[1]: "anyone"}), "written in free")
+          and refused(lambda d: d["paths"][signed_in[0]].update({signed_in[1]: "free"}), "written in free"))
+    check("a path that is said twice under two names for its variable is refused",
+          refused(lambda d: d["paths"].update({"/fake-test/area/{id}": {"GET": "signed_in"}, "/fake-test/area/{name}": {"GET": "signed_in"}}), "is said twice"))
+    check("a path that is not a path, has no method or a method that does not exist is refused",
+          refused(lambda d: d["paths"].update({"fake-test/area": {"GET": "signed_in"}}), "is not a path")
+          and refused(lambda d: d["paths"].update({"/fake-test/area": {}}), "needs at least one method")
+          and refused(lambda d: d["paths"].update({"/fake-test/area": {"FETCH": "signed_in"}}), "is not a method"))
+    check("a group that is not in groups is refused", refused(lambda d: d["paths"][staff[0]].update({staff[1]: "fake_test_group"}), "not in groups"))
+    check("a group naming a role that is not in account_types.json is refused", refused(lambda d: d["groups"].update(staff=["Principal"]), "Principal, which is not a role"))
+    check("a group with no roles, one that repeats another's roles, one named signed_in, and one no path uses are refused",
+          refused(lambda d: d["groups"].update(staff=[]), "needs a list of roles")
+          and refused(lambda d: d["groups"].update(fake_test_copy=list(d["groups"]["staff"])), "repeats the roles")
+          and refused(lambda d: d["groups"].update(signed_in=["Admin", "Mentor"]), "cannot be a group's name")
+          and refused(lambda d: d["groups"].update(fake_test_unused=["Mentor"]), "used by no path"))
+    check("groups and paths must be objects", refused(lambda d: d.update(groups=[]), "groups must give") and refused(lambda d: d.update(paths=[]), "paths must give"))
+    check("a request open in development must say who may make it in production",
+          refused(lambda d: d["open_in_development"].append(free), "open in development")
+          and refused(lambda d: d["open_in_development"].append("GET /fake-test/nowhere"), "open in development"))
     check("a legacy_open group needs an owner", refused(lambda d: d["legacy_open"][0].pop("owner"), "needs an owner")
           and refused(lambda d: d["legacy_open"][0].update(owner="  "), "needs an owner"))
-    check("a legacy_open group with no requests is refused", refused(lambda d: d["legacy_open"][0].update(requests=[]), "lists no requests"))
-    check("roles must be lists by role, and legacy_open a list of groups", refused(lambda d: d.update(roles=[]), "roles must give")
+    check("a legacy_open group with no requests is refused", refused(lambda d: d["legacy_open"][0].update(requests=[]), "lists no requests")
           and refused(lambda d: d.update(legacy_open={}), "list of groups"))
 
     # ---- who may call, as the loader answers it
     method_route = lambda request: request.split(" ", 1)
-    check("a public request is open to anyone", permissions.who_may_call(*method_route(public)) == "anyone")
+    check("a free request is open to anyone", permissions.who_may_call(*method_route(free)) == "anyone")
     check("a legacy_open request is open to anyone too", permissions.who_may_call(*method_route(data["legacy_open"][0]["requests"][0])) == "anyone")
-    check("a signed_in request is for any active account", permissions.who_may_call(*method_route(guarded)) == "signed_in")
+    check("a path gives any active account its request", permissions.who_may_call(*method_route(signed_in_request)) == "signed_in")
     check("a session page and a device request are their own kinds", permissions.who_may_call(*method_route(data["session"][0])) == "session"
           and permissions.who_may_call(*method_route(data["device_key"][0])) == "device_key")
-    staff_only = next(r for r in data["roles"]["Teacher"] if r in data["roles"]["Admin"])
-    admin_only = next(r for r in data["roles"]["Admin"] if r not in data["roles"]["Teacher"])
-    check("a request in two roles' lists is for both, one in a single list for that role alone",
-          permissions.who_may_call(*method_route(staff_only)) == ["Admin", "Teacher"] and permissions.who_may_call(*method_route(admin_only)) == ["Admin"])
+    check("a group's request is for the group's roles, sorted",
+          permissions.who_may_call(*method_route(f"{staff[1]} {staff[0]}")) == sorted(data["groups"]["staff"])
+          and permissions.who_may_call(*method_route(f"{admin[1]} {admin[0]}")) == sorted(data["groups"]["admin"]))
     development_open = data["open_in_development"][0]
     check("a request open in development is open there and guarded in production",
           permissions.who_may_call(*method_route(development_open), production=False) == "anyone"
           and permissions.who_may_call(*method_route(development_open), production=True) != "anyone")
-    check("a request in no list is nobody's", permissions.who_may_call("GET", "/api/not-a-route") is None)
+    check("a request that no line matches is nobody's", permissions.who_may_call("GET", "/fake-test/nowhere") is None)
+    top = next(path for path in data["paths"] if path.count("/") == 1)
+    check("a route under a path takes the path's group, and a path covers whole segments, not letters",
+          permissions.who_may_call("GET", top + "/fake-test-new-route") == data["paths"][top].get("GET")
+          and permissions.who_may_call("GET", top + "fake-test") is None)
+    method, route = method_route(free)
+    check("nothing is open by sitting under a path or under a free request", permissions.who_may_call(method, route + "/fake-test-below") != "anyone"
+          and permissions.who_may_call("GET", top + "/fake-test-new-route") != "anyone")
     check("nothing is public_restricted until it has been reviewed for it", data["public_restricted"] == [])
+    import rbac_paths
+    check("the tools read a route's segments as the loader does",
+          all(rbac_paths.shape(route) == permissions.shape(route) for route in ("/a", "/a/", "/api/user/<string:uid>/verify", "/uploads/<path:filename>", "/x/<int:id>/y/", "/")))
 
     # ---- the rules of this script, on small cases
-    check("coverage: a route with no entry and an entry with no route are both reported",
-          coverage_problems(["GET /a", "GET /new"], ["GET /a", "GET /gone"]) == ["GET /new is not in permissions.json", "GET /gone is in permissions.json and the app has no such route"]
-          and coverage_problems(["GET /a"], ["GET /a"]) == [])
+    fake_line = lambda method, route: {"/fake-test/a": "free GET /fake-test/a"}.get(route)
+    check("coverage: a route no line covers and a line that decides no route are both reported",
+          coverage_problems(["GET /fake-test/a", "GET /fake-test/new"], fake_line, {"free GET /fake-test/a", "free GET /fake-test/gone"})
+          == ["GET /fake-test/new is not covered by permissions.json", "free GET /fake-test/gone decides no request of the app"]
+          and coverage_problems(["GET /fake-test/a"], fake_line, {"free GET /fake-test/a"}) == [])
     one = rec.reconcile([{"method": "GET", "rule": "/a", "decorators": [{"name": "token_required", "args": ""}],
                           "guard": {"kind": "login", "roles": None, "unknown": [], "runtime_roles": None}}], [], [])
     check("mirror: a file that agrees with the guard gives no problem", mirror_problems(one, lambda m, r, production: "signed_in") == [])
@@ -188,8 +227,8 @@ def main():
     # ---- 2 and 3. this project: every route is listed, and the file says what the guards say
     inventory = rec.project_inventory()
     app_requests = [f'{r["method"]} {r["rule"]}' for r in inventory]
-    problems = coverage_problems(app_requests, permissions.every_request())
-    check(f"every one of the app's {len(app_requests)} requests is in the file, and the file lists nothing else", not problems, "; ".join(problems[:8]))
+    problems = coverage_problems(app_requests, permissions.deciding_line, permissions.line_names())
+    check(f"every one of the app's {len(app_requests)} requests is covered by a line of the file, and every line decides a request", not problems, "; ".join(problems[:8]))
     from model import account_types
     callers = ["anonymous"] + sorted(set(account_types.assignable_roles()) | set(account_types.guest_roles()))
     for_everyone = all(permissions.enforced(caller) for caller in callers)

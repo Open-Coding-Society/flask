@@ -28,6 +28,8 @@ import subprocess
 import sys
 import tempfile
 
+import rbac_paths
+
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))  # this folder, scripts/rbac: the tools import each other from here
 REPO = os.path.dirname(os.path.dirname(SCRIPTS))
 MODES = ("development", "production")
@@ -198,26 +200,35 @@ def draft_policy(records, owner):
 
     Every route says who its guard lets through in production. A route with no guard goes under legacy_open,
     because the tools cannot tell an open route that is meant to be open from one nobody guarded: a person moves
-    the ones that are open on purpose to public.
+    the ones that are open on purpose to free. A route that needs an account is given by the fewest path rules
+    (rbac_paths.py), and a session page and a device route are written out one by one.
     """
-    policy = {"enforce": [], "public": [], "public_restricted": [], "legacy_open": [], "open_in_development": [], "device_key": [],
-              "session": [], "signed_in": [], "roles": {}}
-    unsorted = []
+    policy = {"enforce": [], "groups": {}, "free": [], "public_restricted": [], "legacy_open": [], "open_in_development": [],
+              "device_key": [], "session": [], "paths": {}}
+    open_requests, levels = [], {}
     for record in records:
         request = f'{record["method"]} {record["rule"]}'
         who = who_may_call(record, "production")
         if who == "anyone":
-            unsorted.append(request)
-        elif isinstance(who, list):
-            for role in who:
-                policy["roles"].setdefault(role, []).append(request)
-        else:
+            open_requests.append(request)
+            levels[request] = rbac_paths.EXACT
+        elif who in ("device_key", "session"):
             policy[who].append(request)
+            levels[request] = rbac_paths.EXACT
+        elif who == "signed_in":
+            levels[request] = "signed_in"
+        else:
+            levels[request] = tuple(sorted(who))
         if who != "anyone" and who_may_call(record, "development") == "anyone":
             policy["open_in_development"].append(request)
-    if unsorted:
-        policy["legacy_open"].append({"owner": owner, "requests": unsorted})
-    policy["roles"] = dict(sorted(policy["roles"].items()))
+    if open_requests:
+        policy["legacy_open"].append({"owner": owner, "requests": open_requests})
+    names = {roles: "_".join(role.lower() for role in roles) for roles in sorted({l for l in levels.values() if isinstance(l, tuple)})}
+    policy["groups"] = {name: list(roles) for roles, name in names.items()}
+    for method, by_path in rbac_paths.fewest_rules(levels).items():
+        for path, level in by_path.items():
+            policy["paths"].setdefault(path, {})[method] = level if level == "signed_in" else names[level]
+    policy["paths"] = {path: dict(sorted(methods.items(), key=lambda item: rbac_paths.METHODS.index(item[0]))) for path, methods in sorted(policy["paths"].items())}
     return policy
 
 

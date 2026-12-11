@@ -1,8 +1,8 @@
 """The one check every request passes before it reaches a route: is this caller allowed to make this request,
 by model/dataconfigs/permissions.json?
 
-It runs before every request, whatever the route's own decorators are, so a route added with no guard and no entry
-in the file is caught here. The guards on the routes stay; this is the same decision made once more, from data, in
+It runs before every request, whatever the route's own decorators are, so a route that no line of the file covers
+is caught here. The guards on the routes stay; this is the same decision made once more, from data, in
 one place.
 
 For each request it works out a decision and keeps it on the request as access_decision: {"allow", "why", "caller"}.

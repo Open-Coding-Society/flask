@@ -708,8 +708,8 @@ def main():
 
         with checking(36):
             from model import permissions
-            missing = [f"{m} {r}" for m, r in requests if f"{m} {r}" not in permissions.every_request()]
-            check(36, f"every one of the {len(requests)} new requests is in permissions.json", len(requests) == 19 and not missing, missing or len(requests))
+            missing = [f"{m} {r}" for m, r in requests if permissions.who_may_call(m, r) is None]
+            check(36, f"every one of the {len(requests)} new requests is covered by permissions.json", len(requests) == 19 and not missing, missing or len(requests))
             public = {("GET", "/api/event"), ("GET", "/api/event/options"), ("GET", "/api/event/files")}
             wrong = [f"{m} {r}: {permissions.who_may_call(m, r)}" for m, r in requests
                      if permissions.who_may_call(m, r) != ("anyone" if (m, r) in public else ["Admin", "Teacher"] if (m, r) == ("POST", "/api/event") else "signed_in")]
@@ -1182,11 +1182,10 @@ def main():
             with open(os.path.join(REPO, "model", "dataconfigs", "permissions.json"), encoding="utf-8") as fh:
                 permissions_file = json.load(fh)
             by_path = lambda request: (request.split(" ", 1)[1], request.split(" ", 1)[0])
-            lists = {"public": permissions_file["public"], "signed_in": permissions_file["signed_in"],
-                     "roles.Admin": permissions_file["roles"]["Admin"], "roles.Teacher": permissions_file["roles"]["Teacher"]}
-            for name, requests_listed in lists.items():
-                out_of_place = [a for a, b in zip(requests_listed, sorted(requests_listed, key=by_path)) if a != b]
-                check(60, f"{name} is sorted by path, then method, with the event requests in their places", not out_of_place, out_of_place[:3])
+            out_of_place = [a for a, b in zip(permissions_file["free"], sorted(permissions_file["free"], key=by_path)) if a != b]
+            check(60, "free is sorted by path, then method, with the event requests in their places", not out_of_place, out_of_place[:3])
+            out_of_place = [a for a, b in zip(permissions_file["paths"], sorted(permissions_file["paths"])) if a != b]
+            check(60, "paths is sorted by path, with the event paths in their places", not out_of_place, out_of_place[:3])
 
         # ---------------------------------------------------------------- list reads
         with checking(61):

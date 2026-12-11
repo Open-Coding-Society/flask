@@ -149,14 +149,19 @@ def main():
     role_route = rec.reconcile([route("roles", ["token_required"], roles=["Teacher", "Admin"], rule="/d")], [], [])
     check("a role list label matches in any order", rec.check_sample(role_route, [{"request": "GET /d", "who": ["Teacher", "Admin"]}]) == [])
 
-    # ---- a first policy file from the guards
+    # ---- a first policy file from the guards (the routes are FAKE TEST ROUTES made up for this check: /a, /b, /c, /d)
     draft = rec.draft_policy(listed + role_route, "someone")
-    check("a draft policy lists each route under who its guard lets through in production",
-          draft["signed_in"] == ["GET /a", "GET /b"] and draft["roles"] == {"Admin": ["GET /d"], "Teacher": ["GET /d"]}, str(draft))
-    check("a route with no guard goes to legacy_open with the owner, never to public: only a person can say it is open on purpose",
-          draft["public"] == [] and draft["legacy_open"] == [{"owner": "someone", "requests": ["GET /c", "GET /static/<path:filename>"]}])
-    check("a route open only in development is marked as that, and still listed for production", draft["open_in_development"] == ["GET /b"])
+    check("a draft policy gives each route that needs an account to the group its guard lets through in production, by the fewest path rules",
+          draft["paths"] == {"/a": {"GET": "signed_in"}, "/b": {"GET": "signed_in"}, "/d": {"GET": "admin_teacher"}}
+          and draft["groups"] == {"admin_teacher": ["Admin", "Teacher"]}, str(draft))
+    check("a route with no guard goes to legacy_open with the owner, never to free: only a person can say it is open on purpose",
+          draft["free"] == [] and draft["legacy_open"] == [{"owner": "someone", "requests": ["GET /c", "GET /static/<path:filename>"]}])
+    check("a route open only in development is marked as that, and still given a group for production", draft["open_in_development"] == ["GET /b"])
     check("a draft with no open route has no empty legacy_open group", rec.draft_policy(role_route, "someone")["legacy_open"] == [])
+    session_and_device = rec.reconcile([route("login", ["login_required"], rule="/e"), route("device_key", [], rule="/f")], [], [])
+    drafted = rec.draft_policy(session_and_device, "someone")
+    check("a session page and a device route are written out one by one, not given by a path",
+          drafted["session"] == ["GET /e"] and drafted["device_key"] == ["GET /f"] and drafted["paths"] == {}, str(drafted))
 
     text = json.dumps(rec.summary(listed))
     check("the summary counts and names no route", "/a" not in text and "/static" not in text and rec.summary(listed)["pairs"] == 4 and rec.summary(listed)["not_probed"] == 1)
