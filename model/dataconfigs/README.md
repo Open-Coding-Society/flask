@@ -120,7 +120,8 @@ themselves, so a new route can never become open by sitting under a path.
 | `enforce` | The callers the file is enforced for (see below). |
 | `groups` | Names for sets of roles, such as `staff` for Admin and Teacher. Every role must be one `account_types.json` has. `signed_in` is built in: any active account. |
 | `free` | Anyone, with or without an account, on purpose: the home page, login, sign-up. |
-| `public_restricted` | Anyone, on purpose, but the route runs code or spends a provider's credit. Nothing goes here until it has been reviewed to run in a sandbox and under a rate limit. Empty today. |
+| `public_restricted` | Anyone, on purpose, but the route runs code or spends a provider's credit, so it is held to a rate limit. Nothing goes here until it has been reviewed to run in a sandbox and under one, and the loader refuses a request with no entry in `rate_limits`. |
+| `rate_limits` | For each `public_restricted` request, the most one visitor may make in a number of seconds: `"POST /api/feedback/": { "max": 5, "seconds": 3600 }`. Both are whole numbers, 1 or more. |
 | `legacy_open` | Anyone, because it has always been so and nobody has yet decided that it should be. Groups of requests, each with an `owner`. The aim is for this list to get shorter: each request moves to `free`, or gets a path rule that needs an account. |
 | `device_key` | A device that sends the device key. The route checks the key. |
 | `session` | A page behind the Flask session login. |
@@ -135,9 +136,18 @@ A route under a path takes that path's group, so a new route needs no entry when
 **Nothing is open by sitting under a path.** A path rule can only name `signed_in` or a group. A request anyone may
 make, a session page and a device route are each written out one by one, and cover nothing under them.
 
-**What is still in `legacy_open`:** the NPC game's five requests (`/api/ainpc/...`), which the game builder needs for
-visitors with no account, and `POST /api/feedback/`, which the feedback form allows from "Anonymous". Both spend
-something (a provider's credit, a GitHub issue), so they move to `public_restricted` once they have a rate limit.
+**What is `public_restricted`:** the NPC game's five requests (`/api/ainpc/...`), which the game engine uses for
+players with no account, and `POST /api/feedback/`, which the feedback form allows from "Anonymous". Both spend
+something (a provider's credit, a GitHub issue), so each has a limit: the NPC chat 20 requests a minute from one
+visitor, and the feedback form 5 posts an hour. `legacy_open` is empty today.
+
+**Who a visitor is (`api/rate_limit.py`).** The client address. nginx passes the address it saw as `X-Real-IP`, and
+Flask believes that header only when the request itself comes from an address that is not on the public internet (the
+proxy: loopback or private). A request that reaches Flask from a public address is never believed about its header, so
+it can not give itself a new address. If Flask is ever reached without nginx in front of it on a private address, every
+visitor shares the peer's address and so one limit: that fails closed, for spend. The counts are kept in the process, as
+the limit for guests is, so with several workers a visitor can make that many requests on each. A request over its
+limit is answered `429` with a `Retry-After`, whether or not the caller has an account.
 
 A rule about whose record a route may touch is not in this file. `GET /api/feedback/user/<uid>` is `signed_in`, and
 the route itself returns 403 unless the account is that uid or an Admin.
@@ -174,9 +184,12 @@ that is not `"METHOD /route"`, and a `legacy_open` group with no owner.
   names every caller the file may hold a route tighter than its guard does (that is how a route is closed from
   data); it may never be looser;
 - a request not listed as open answers a caller with no account, when really called;
+- a `public_restricted` request has no limit, or a limit is for a request that is not `public_restricted`;
 
 It calls the routes on a throwaway copy of the app with no network and no provider keys
 (`scripts/rbac/rbac_prober.py`), so it is safe to run anywhere.
+
+`python scripts/verify/verify_rate_limit.py` checks the visitor limit on a small app: who a visitor is, the window, the `429`.
 
 `python scripts/verify/verify_access.py` is the check to run before adding a caller to `enforce`. It calls every
 route as every kind of caller, in development and production mode, once in shadow mode and once enforced
@@ -212,6 +225,7 @@ never ends up with nothing to choose.
    `python scripts/verify/verify_activation.py`,
    `python scripts/verify/verify_dataconfigs.py` (that these files are here and explained),
    `python scripts/verify/verify_permissions.py` (that `permissions.json` matches the routes),
+   `python scripts/verify/verify_rate_limit.py` (the visitor rate limit),
    `python scripts/verify/verify_feedback_access.py` (who may read feedback),
    `python scripts/verify/verify_access.py` (that enforcing `permissions.json` changes no answer). Set
    `DEFAULT_PASSWORD`, `ADMIN_PASSWORD`, `TEACHER_PASSWORD`, `USER_PASSWORD` and `MY_PASSWORD` to

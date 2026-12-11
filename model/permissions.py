@@ -9,7 +9,10 @@ new route can never become open, or a session page, or a device route, by sittin
   free                 anyone may make it, with or without an account, and that is on purpose (the home page, login,
                        sign-up)
   public_restricted    open on purpose too, but it runs code or spends a provider's credit, so it has been reviewed
-                       to run in a sandbox and under a rate limit. Nothing goes here without that review.
+                       to run in a sandbox and under a rate limit. Nothing goes here without that review, and the
+                       loader refuses one with no entry in rate_limits.
+  rate_limits          for each public_restricted request, the most one visitor (by client address) may make in a
+                       number of seconds: {"max": 20, "seconds": 60}. api/rate_limit.py applies it before the route.
   legacy_open          anyone can make it today because it always was so, and nobody has yet decided that it should
                        be. Kept in groups, each with an owner, so the list gets shorter.
   device_key           made by a device that sends the device key; the route checks the key itself
@@ -41,7 +44,7 @@ from model import account_types
 OPEN_TO_ANYONE = ("free", "public_restricted", "legacy_open")
 # lists of single requests; each request is in only one, except open_in_development, which says more about a request
 LISTS = ("free", "public_restricted", "open_in_development", "device_key", "session")
-KEYS = LISTS + ("legacy_open", "groups", "paths", "enforce")
+KEYS = LISTS + ("legacy_open", "groups", "paths", "enforce", "rate_limits")
 METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 SIGNED_IN = "signed_in"
 ANONYMOUS = "anonymous"
@@ -163,6 +166,7 @@ def _lines(data, known_roles):
         if name not in used:
             raise ValueError(f"permissions.json: the group {name} is used by no path")
 
+    _limits(data, taken)
     enforce = data["enforce"]
     if not isinstance(enforce, list) or len(set(map(str, enforce))) != len(enforce):
         raise ValueError("permissions.json: enforce must be a list of callers, each once")
@@ -175,6 +179,31 @@ def _lines(data, known_roles):
         if taken.get((method, shape(route)), "paths") != "paths" or who is None:
             raise ValueError(f"permissions.json: {request} is open in development, so paths must say who may make it in production")
     return lines
+
+
+def _limits(data, taken):
+    """{(method, shape): (max, seconds)} for the public_restricted requests, which must each have one."""
+    limits = data["rate_limits"]
+    if not isinstance(limits, dict):
+        raise ValueError("permissions.json: rate_limits must give the limit of each public_restricted request")
+    out = {}
+    for request, limit in limits.items():
+        if not isinstance(request, str) or not _REQUEST.fullmatch(request):
+            raise ValueError(f"permissions.json: rate_limits: \"{request}\" is not 'METHOD /route'")
+        method, route = request.split(" ", 1)
+        key = (method, shape(route))
+        if not taken.get(key, "").startswith("public_restricted"):
+            raise ValueError(f"permissions.json: rate_limits names {request}, which is not in public_restricted")
+        if (not isinstance(limit, dict) or set(limit) != {"max", "seconds"}
+                or any(not isinstance(limit[name], int) or isinstance(limit[name], bool) or limit[name] < 1 for name in limit)):
+            raise ValueError(f"permissions.json: the limit of {request} must be {{\"max\": N, \"seconds\": N}}, each a whole number, 1 or more")
+        if key in out:
+            raise ValueError(f"permissions.json: rate_limits gives {request} a limit twice")
+        out[key] = (limit["max"], limit["seconds"])
+    for key, name in taken.items():
+        if name.startswith("public_restricted") and key not in out:
+            raise ValueError(f"permissions.json: {key[0]} /{'/'.join(key[1])} is public_restricted, so it needs an entry in rate_limits")
+    return out
 
 
 def _more_specific(one, other):
@@ -222,6 +251,7 @@ def _read():
 
 
 _data, _all_lines = _read()
+_limits_table = _limits(_data, {(method, line_shape): name.split(" ", 1)[0] for name, method, line_shape, _below, _who in _all_lines})
 _legacy_open = frozenset(request for group in _data["legacy_open"] for request in group["requests"])
 _open_in_development = frozenset((request.split(" ", 1)[0], shape(request.split(" ", 1)[1])) for request in _data["open_in_development"])
 _enforce = frozenset(_data["enforce"])
@@ -234,6 +264,11 @@ def who_may_call(method, route, production=True):
     if not production and (method, asked) in _open_in_development:
         return "anyone"
     return _decide(_all_lines, method, asked)
+
+
+def limit_for(method, route):
+    """(max, seconds) when this request is one of the public_restricted requests, else None."""
+    return _limits_table.get(("GET" if method == "HEAD" else method, shape(route)))
 
 
 def deciding_line(method, route):

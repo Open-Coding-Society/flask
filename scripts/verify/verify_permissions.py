@@ -132,7 +132,14 @@ def main():
     check("the same request twice in one list is refused", refused(lambda d: d["free"].append(free), "twice"))
     check("a request in two lists is refused: it would be both open and a device route", refused(lambda d: d["device_key"].append(free), "it can be in only one"))
     check("a request in free and in paths is refused: it would be both open and guarded", refused(lambda d: d["free"].append(signed_in_request), "it can be in only one"))
-    check("a request in legacy_open and in free is refused", refused(lambda d: d["legacy_open"][0]["requests"].append(free), "it can be in only one"))
+    def with_a_group(change):
+        """The file has no legacy_open group left, so the checks on a group add a made-up one first."""
+        def go(d):
+            d["legacy_open"].insert(0, {"owner": "fake-test-owner", "requests": ["GET /fake-test/legacy"]})
+            change(d)
+        return go
+
+    check("a request in legacy_open and in free is refused", refused(with_a_group(lambda d: d["legacy_open"][0]["requests"].append(free)), "it can be in only one"))
     check("a path rule can not open anything: free is where an open request is written", refused(lambda d: d["paths"][signed_in[0]].update({signed_in[1]: "anyone"}), "written in free")
           and refused(lambda d: d["paths"][signed_in[0]].update({signed_in[1]: "free"}), "written in free"))
     check("a path that is said twice under two names for its variable is refused",
@@ -152,15 +159,18 @@ def main():
     check("a request open in development must say who may make it in production",
           refused(lambda d: d["open_in_development"].append(free), "open in development")
           and refused(lambda d: d["open_in_development"].append("GET /fake-test/nowhere"), "open in development"))
-    check("a legacy_open group needs an owner", refused(lambda d: d["legacy_open"][0].pop("owner"), "needs an owner")
-          and refused(lambda d: d["legacy_open"][0].update(owner="  "), "needs an owner"))
-    check("a legacy_open group with no requests is refused", refused(lambda d: d["legacy_open"][0].update(requests=[]), "lists no requests")
+    check("a legacy_open group needs an owner", refused(with_a_group(lambda d: d["legacy_open"][0].pop("owner")), "needs an owner")
+          and refused(with_a_group(lambda d: d["legacy_open"][0].update(owner="  ")), "needs an owner"))
+    check("a legacy_open group with no requests is refused", refused(with_a_group(lambda d: d["legacy_open"][0].update(requests=[])), "lists no requests")
           and refused(lambda d: d.update(legacy_open={}), "list of groups"))
 
     # ---- who may call, as the loader answers it
     method_route = lambda request: request.split(" ", 1)
     check("a free request is open to anyone", permissions.who_may_call(*method_route(free)) == "anyone")
-    check("a legacy_open request is open to anyone too", permissions.who_may_call(*method_route(data["legacy_open"][0]["requests"][0])) == "anyone")
+    with_group = copy.deepcopy(data)
+    with_group["legacy_open"] = [{"owner": "fake-test-owner", "requests": ["GET /fake-test/legacy"]}]
+    check("a legacy_open request is open to anyone too",
+          permissions._decide(permissions._lines(with_group, roles), "GET", permissions.shape("/fake-test/legacy")) == "anyone")
     check("a path gives any active account its request", permissions.who_may_call(*method_route(signed_in_request)) == "signed_in")
     check("a session page and a device request are their own kinds", permissions.who_may_call(*method_route(data["session"][0])) == "session"
           and permissions.who_may_call(*method_route(data["device_key"][0])) == "device_key")
@@ -179,7 +189,20 @@ def main():
     method, route = method_route(free)
     check("nothing is open by sitting under a path or under a free request", permissions.who_may_call(method, route + "/fake-test-below") != "anyone"
           and permissions.who_may_call("GET", top + "/fake-test-new-route") != "anyone")
-    check("nothing is public_restricted until it has been reviewed for it", data["public_restricted"] == [])
+    restricted = data["public_restricted"][0]
+    check("every public_restricted request is open to anyone and has a rate limit, and nothing else has one",
+          all(permissions.who_may_call(*method_route(r)) == "anyone" and permissions.limit_for(*method_route(r)) is not None for r in data["public_restricted"])
+          and len(data["rate_limits"]) == len(data["public_restricted"]) and permissions.limit_for(*method_route(free)) is None)
+    check("a public_restricted request with no limit is refused: it has not been reviewed for a rate limit",
+          refused(lambda d: d["rate_limits"].pop(restricted), "needs an entry in rate_limits"))
+    check("a limit for a request that is not public_restricted is refused", refused(lambda d: d["rate_limits"].update({free: {"max": 1, "seconds": 1}}), "not in public_restricted"))
+    check("a limit that is not a max and a number of seconds, each a whole number from 1, is refused",
+          all(refused(lambda d, bad=bad: d["rate_limits"].update({restricted: bad}), "must be") for bad in
+              ({"max": 0, "seconds": 60}, {"max": 5, "seconds": 0}, {"max": "5", "seconds": 60}, {"max": True, "seconds": 60}, {"max": 5}, {"max": 5, "seconds": 60, "burst": 2}, 5)))
+    check("rate_limits must be an object, and name its requests as 'METHOD /route'",
+          refused(lambda d: d.update(rate_limits=[]), "rate_limits must give") and refused(lambda d: d["rate_limits"].update({"/fake-test/x": {"max": 1, "seconds": 1}}), "is not 'METHOD /route'"))
+    check("two names for one variable give one request one limit, not two",
+          refused(lambda d: d["rate_limits"].update({"GET /api/ainpc/status/<string:fake_test_name>": {"max": 1, "seconds": 1}}), "a limit twice"))
     import rbac_paths
     check("the tools read a route's segments as the loader does",
           all(rbac_paths.shape(route) == permissions.shape(route) for route in ("/a", "/a/", "/api/user/<string:uid>/verify", "/uploads/<path:filename>", "/x/<int:id>/y/", "/")))
@@ -247,7 +270,7 @@ def main():
           not problems and len(called) >= len(app_requests) - 1 and {p["mode"] for p in probes} == set(MODES), "; ".join(problems[:8]))
 
     readme = open(os.path.join(REPO, "model", "dataconfigs", "README.md"), encoding="utf-8").read()
-    for word in ("permissions.json", "legacy_open", "public_restricted", "verify_permissions.py"):
+    for word in ("permissions.json", "legacy_open", "public_restricted", "rate_limits", "verify_permissions.py"):
         check(f"the README explains {word}", word in readme)
 
     print(f"\n{len(_failures)} failed" if _failures else "\nall checks passed")

@@ -376,19 +376,23 @@ def main():
         method, route = request.split(" ", 1)
 
         def change(data):
-            assert source == "legacy_open"
-            data["legacy_open"][0]["requests"].remove(request)
+            if source == "legacy_open":
+                data["legacy_open"][0]["requests"].remove(request)
+            else:  # a public_restricted request has a rate limit, which goes with it
+                assert source == "public_restricted"
+                data["public_restricted"].remove(request)
+                del data["rate_limits"][request]
             group = next(name for name, roles in data["groups"].items() if roles == [target[6:]]) if target.startswith("roles.") else target
             data["paths"].setdefault(route, {})[method] = group
         return change
 
-    # a request that is still in legacy_open: the NPC game's connection test, which answers whoever asks
+    # a request that is open today: the NPC game's connection test, which answers whoever asks (public_restricted, with a limit)
     open_today, open_rule = "GET /api/ainpc/test", "/api/ainpc/test"
     def open_route_with(target):
-        overlay = {POLICY: policy(move(open_today, "legacy_open", target), enforce=everyone())}
+        overlay = {POLICY: policy(move(open_today, "public_restricted", target), enforce=everyone())}
         return {r["caller"]: r["status"] for r in prober.probe_project(["production"], only=open_rule, overlay=overlay) if r["rule"] == open_rule and r["method"] == "GET"}
 
-    in_shadow = [r for r in prober.probe_project(["production"], only=open_rule, overlay={POLICY: policy(move(open_today, "legacy_open", "signed_in"), enforce=[])})
+    in_shadow = [r for r in prober.probe_project(["production"], only=open_rule, overlay={POLICY: policy(move(open_today, "public_restricted", "signed_in"), enforce=[])})
                  if r["rule"] == open_rule and r["method"] == "GET"]
     # a guest is held to its own short list of requests whatever this file says, so it is left out
     check("in shadow mode a route the file would close still answers as before, and the check itself changes nothing: an expired account's call writes nothing",
