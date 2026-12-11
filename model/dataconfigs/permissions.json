@@ -73,20 +73,23 @@
     "GET /static/<path:filename>",
     "GET /studytracker"
   ],
-  "public_restricted": [],
-  "legacy_open": [
-    {
-      "owner": "misc",
-      "requests": [
-        "POST /api/ainpc/greeting",
-        "POST /api/ainpc/prompt",
-        "POST /api/ainpc/reset",
-        "GET /api/ainpc/status/<session_id>",
-        "GET /api/ainpc/test",
-        "POST /api/feedback/"
-      ]
-    }
+  "public_restricted": [
+    "POST /api/ainpc/greeting",
+    "POST /api/ainpc/prompt",
+    "POST /api/ainpc/reset",
+    "GET /api/ainpc/status/<session_id>",
+    "GET /api/ainpc/test",
+    "POST /api/feedback/"
   ],
+  "rate_limits": {
+    "POST /api/ainpc/greeting": { "max": 20, "seconds": 60 },
+    "POST /api/ainpc/prompt": { "max": 20, "seconds": 60 },
+    "POST /api/ainpc/reset": { "max": 20, "seconds": 60 },
+    "GET /api/ainpc/status/<session_id>": { "max": 60, "seconds": 60 },
+    "GET /api/ainpc/test": { "max": 60, "seconds": 60 },
+    "POST /api/feedback/": { "max": 5, "seconds": 3600 }
+  },
+  "legacy_open": [],
   "open_in_development": [
     "POST /api/gemini",
     "POST /api/gemini/analyze-log",

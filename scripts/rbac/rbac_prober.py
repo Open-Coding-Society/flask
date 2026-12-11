@@ -24,6 +24,7 @@ import ast
 import collections
 import hashlib
 import inspect
+import itertools
 import json
 import os
 import re
@@ -163,6 +164,15 @@ def sample_value(key, victim_uid):
 _CONVERTER = re.compile(r"<(?:(?P<conv>\w+)(?:\([^)]*\))?:)?(?P<name>\w+)>")
 
 
+_visitors = itertools.count(1)
+
+
+def next_visitor_address():
+    """A private-range address no earlier call used, sent as X-Real-IP from the test client's loopback peer."""
+    n = next(_visitors)
+    return f"10.{(n >> 16) & 255}.{(n >> 8) & 255}.{n & 255}"
+
+
 def build_url(rule, victim_uid):
     """A request path for a Flask route template: ids are 1, uids are the victim's, anything else is 'probe'."""
     def fill(match):
@@ -215,6 +225,8 @@ def run_probe(app, callers, state, only=None, timeout=TIMEOUT_SECONDS, progress=
                     state.fresh()
                     client = app.test_client()
                     setup(client)
+                    # each call is a new visitor to the rate limit (api/rate_limit.py), so its 429 never stands in for the route's answer
+                    client.environ_base["HTTP_X_REAL_IP"] = next_visitor_address()
                     before = state.fingerprint()
                     record = {"method": method, "rule": rule.rule, "caller": caller, "role": roles.get(caller),
                               "payload_keys": sorted(body) + sorted(query), "decision": None}

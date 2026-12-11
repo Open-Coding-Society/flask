@@ -21,6 +21,7 @@ from flask import current_app, request
 from flask_login import current_user
 
 from api.authorize import account_refusal, identify, role_refusal
+from api import rate_limit
 from model import permissions
 
 # The mode is decided when the process starts, as it is for the guards that depend on it
@@ -103,6 +104,7 @@ def note_access(response):
 
 
 def init_app(app):
-    """Put the check before every request of this app, and the shadow note after."""
+    """Put the rate limit and then the check before every request of this app, and the shadow note after."""
+    app.before_request(rate_limit.check_limit)
     app.before_request(check_access)
     app.after_request(note_access)

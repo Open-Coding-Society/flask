@@ -203,7 +203,7 @@ def draft_policy(records, owner):
     the ones that are open on purpose to free. A route that needs an account is given by the fewest path rules
     (rbac_paths.py), and a session page and a device route are written out one by one.
     """
-    policy = {"enforce": [], "groups": {}, "free": [], "public_restricted": [], "legacy_open": [], "open_in_development": [],
+    policy = {"enforce": [], "groups": {}, "free": [], "public_restricted": [], "rate_limits": {}, "legacy_open": [], "open_in_development": [],
               "device_key": [], "session": [], "paths": {}}
     open_requests, levels = [], {}
     for record in records:
