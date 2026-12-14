@@ -1,2 +1,3 @@
 flask
 gunicorn
+numpy  # torch warns on import without it

@@ -3,6 +3,9 @@ import subprocess, tempfile, os
 
 runner = Flask(__name__)
 
+# Importing torch and making its first optimizer take about 3 s, so PyTorch lessons need more than the 5 s JavaScript gets.
+PYTHON_TIMEOUT = 15
+
 @runner.post("/python")
 def run_python():
     data = request.get_json()
@@ -21,13 +24,14 @@ def run_python():
                 ["python3", tmp.name],
                 capture_output=True,
                 text=True,
-                timeout=5,
+                timeout=PYTHON_TIMEOUT,
                 cwd="/tmp",  # Force working directory to /tmp
-                env={"HOME": "/tmp", "PATH": "/usr/bin:/usr/local/bin"}  # Restricted environment
+                # Restricted environment. One thread: the container has one CPU, and more threads only fight over it.
+                env={"HOME": "/tmp", "PATH": "/usr/bin:/usr/local/bin", "OMP_NUM_THREADS": "1"}
             )
             output = result.stdout + result.stderr
         except subprocess.TimeoutExpired:
-            output = "Execution timed out (5 s limit)."
+            output = f"Execution timed out ({PYTHON_TIMEOUT} s limit)."
         except Exception as e:
             output = f"Error running code: {str(e)}"
         finally:

@@ -60,7 +60,7 @@ def _execute_remote(data):
         response = requests.post(
             RUNNER_URL,
             json=data,
-            timeout=10
+            timeout=25  # longer than the runner's 15 s Python limit, so its own timeout message comes back
         )
 
         return response.json(), response.status_code

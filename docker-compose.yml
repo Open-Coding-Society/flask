@@ -23,7 +23,7 @@ services:
     build: ./runner
     cap_drop:
       - ALL
-    mem_limit: 512m
+    mem_limit: 1g  # one PyTorch run uses about 350 MB, and the runner has 2 workers
     cpus: "1.0"
     pids_limit: 128
     restart: unless-stopped
