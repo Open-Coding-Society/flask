@@ -52,10 +52,12 @@ def pfp_base64_upload(base64_image, user_uid):
     try:
         image_data = base64.b64decode(base64_image)
         filename = secure_filename(f'{user_uid}.png')
-        user_dir = os.path.join(app.config['UPLOAD_FOLDER'], user_uid)
+        file_path = _pfp_path(user_uid, filename)
+        if file_path is None:
+            return None  # the uid would put the picture outside UPLOAD_FOLDER
+        user_dir = os.path.dirname(file_path)
         if not os.path.exists(user_dir):
             os.makedirs(user_dir)
-        file_path = os.path.join(user_dir, filename)
         with open(file_path, 'wb') as img_file:
             img_file.write(image_data)
         return filename 

@@ -1,11 +1,13 @@
 from flask_restful import Resource
 from datetime import datetime
+from urllib.parse import quote
 import requests
 from __init__ import app
 
 class GitHubUser(Resource):
     def get(self, uid):
-        url = app.config['GITHUB_API_URL'] + f'/users/{uid}'
+        # quoted, so a ? # / or .. in uid cannot turn this into a request for another GitHub address
+        url = app.config['GITHUB_API_URL'] + f'/users/{quote(str(uid), safe="")}'
         token = app.config['GITHUB_TOKEN']
         if not token:
             # assume Test Server and not using GitHub API  

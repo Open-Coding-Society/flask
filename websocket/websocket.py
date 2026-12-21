@@ -4,6 +4,7 @@ from gevent import pywsgi
 from flask import Flask, jsonify, request
 from flask_socketio import SocketIO
 
+import math
 import time
 
 app = Flask(__name__)
@@ -56,13 +57,31 @@ def handle_connect():
     # Also send a dedicated tag_update so the new joiner knows who is "it"
     socketio.emit('tag_update', {"taggerId": tagger_id})
 
+# The largest coordinate a move may give. A position is sent on to every player, so only a
+# plain, finite number of a sane size is kept.
+MAX_COORDINATE = 100000
+
+
+def coordinate(value):
+    """value as a float when it is a finite number no larger than MAX_COORDINATE, else None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or abs(value) > MAX_COORDINATE:
+        return None
+    return value
+
+
 @socketio.on('move')
 def handle_move(data):
     sid = request.sid
-    if sid in players and "x" in data and "y" in data:
-        players[sid]["x"] = data["x"]
-        players[sid]["y"] = data["y"]
-        socketio.emit('player_update', {"players": players, "taggerId": tagger_id})
+    if sid not in players or not isinstance(data, dict):
+        return
+    x, y = coordinate(data.get("x")), coordinate(data.get("y"))
+    if x is None or y is None:
+        return
+    players[sid]["x"] = x
+    players[sid]["y"] = y
+    socketio.emit('player_update', {"players": players, "taggerId": tagger_id})
 
 @socketio.on('tag')
 def handle_tag(data):
@@ -74,7 +93,7 @@ def handle_tag(data):
         print(f"[SERVER] Rejected tag from {sid} — they are not IT")
         return
 
-    tagged_id = data.get("taggedId")
+    tagged_id = data.get("taggedId") if isinstance(data, dict) else None
     if not tagged_id or tagged_id not in players:
         print(f"[SERVER] Rejected tag — target {tagged_id} not found")
         return

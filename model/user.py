@@ -34,6 +34,26 @@ def meets_password_rule(password):
             and all(re.search(check, password) for check in _PASSWORD_CHECKS))
 
 
+""" User ID Rule """
+
+# A uid names the account's folder under UPLOAD_FOLDER (profile pictures) and is put in GitHub API
+# URLs, so it may not hold a path separator, a URL's ? # %, or a control character, and may not be
+# "." or "..": any of those would let it point somewhere else.
+UID_RULE = 'User ID cannot contain / \\ ? # % or control characters, and cannot be "." or ".."'
+_UID_FORBIDDEN = re.compile(r'[/\\?#%\x00-\x1f\x7f]')
+
+
+class InvalidUidError(BadRequest):
+    """Raised by the model when a new uid breaks UID_RULE. It is a 400, so the API sends back
+    {"message": UID_RULE} without any route handling it."""
+    description = UID_RULE
+
+
+def meets_uid_rule(uid):
+    """True when uid is a non-empty string that follows UID_RULE."""
+    return isinstance(uid, str) and uid not in ('', '.', '..') and not _UID_FORBIDDEN.search(uid)
+
+
 """ Helper Functions """
 
 def default_year():
@@ -208,6 +228,8 @@ class User(db.Model, UserMixin):
     
     def __init__(self, name, uid, password=app.config["DEFAULT_PASSWORD"], role="User", pfp='', grade_data=None, ap_exam=None, school="Unknown", sid=None, classes=None, game_profile=None):
         self._name = name
+        if not meets_uid_rule(uid):
+            raise InvalidUidError()
         self._uid = uid
         self._email = "?"
         self._sid = sid
@@ -283,6 +305,8 @@ class User(db.Model, UserMixin):
     # a setter function, allows name to be updated after initial object creation
     @uid.setter
     def uid(self, uid):
+        if not meets_uid_rule(uid):
+            raise InvalidUidError()
         self._uid = uid
 
     # Student ID getter method
@@ -836,15 +860,20 @@ class User(db.Model, UserMixin):
         old_uid = self._uid
         # Update the UID if a new one is provided
         if new_uid and new_uid != self._uid:
+            if not meets_uid_rule(new_uid):
+                raise InvalidUidError()
             self._uid = new_uid
             # Commit the UID change to the database
             db.session.commit()
 
         # If the UID has changed, update the directory name
         if old_uid != self._uid:
-            old_path = os.path.join(current_app.config['UPLOAD_FOLDER'], old_uid)
-            new_path = os.path.join(current_app.config['UPLOAD_FOLDER'], self._uid)
-            if os.path.exists(old_path):
+            # Move the folder only when both names are folders directly inside UPLOAD_FOLDER
+            root = os.path.realpath(current_app.config['UPLOAD_FOLDER'])
+            old_path = os.path.realpath(os.path.join(root, old_uid))
+            new_path = os.path.realpath(os.path.join(root, self._uid))
+            inside = os.path.dirname(old_path) == root and os.path.dirname(new_path) == root
+            if inside and os.path.isdir(old_path):
                 os.rename(old_path, new_path)
 
 """Database Creation and Testing """

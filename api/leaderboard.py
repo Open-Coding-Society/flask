@@ -11,6 +11,7 @@ from flask_restful import Api, Resource
 from flask_login import current_user
 
 from api.authorize import token_required
+from model import account_types
 from model.leaderboard import ScoreCounterEvent, ElementaryLeaderboardEvent
 from api.request_body import json_object
 
@@ -95,6 +96,11 @@ class ElementaryLeaderboardItemAPI(Resource):
 		event = ElementaryLeaderboardEvent.get_by_id(event_id)
 		if not event:
 			return {'message': 'Event not found'}, 404
+
+		# A score is deleted by the account that posted it, or by a Teacher/Admin
+		caller = g.current_user
+		if event._user_id != caller.id and caller.role not in account_types.staff_roles():
+			return {'message': 'You can only delete your own score'}, 403
 
 		if not event.delete():
 			return {'message': 'Failed to delete event'}, 500
