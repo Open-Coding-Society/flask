@@ -146,52 +146,41 @@ pip install -r requirements.txt
       the same environment, or log in on Pages to use its JavaScript API Runner.
       Follow `jokes-api.md` and `jokes-data.md` in the [Flask docs](docs/README.md).
 
-### Docker joke votes
+### Docker instance ownership
 
-If GET works but a signed-in PUT logs `PermissionError` opening `jokes.json`
-with `r+`, check the file on the **Docker host**. [Compose](docker-compose.yml)
-mounts `./instance` at `/app/instance`: both paths refer to the same data.
-Rebuilding the image does not change the host file's permissions.
+[Compose](docker-compose.yml) mounts the host's `./instance` at `/app/instance`,
+so the files Flask writes live on the host and survive rebuilds. The container
+runs as [appuser](Dockerfile), UID 1000, which is the `ubuntu` user on our
+hosts. **Everything in the host's `instance/` directory should be owned by
+UID 1000.** Rebuilding the image does not change the owner of host files.
 
-From the host directory containing `jokes.json`, find the Flask web container
-(`flask_open`, port 8587 by default). These commands use Docker directly, even
-if Compose reports `no configuration file provided: not found`.
+Before the Dockerfile added `USER appuser`, the container ran as root, so
+anything it created then, such as `data/` and `data/jokes.json`, is root-owned.
+Reads still work, but writes fail: a signed-in joke vote returns 503
+`storage_down` (the log shows `PermissionError` opening `jokes.json` with
+`r+`), and Event Service cannot create `data/events`.
+
+On the host, from the directory that contains `instance`, list anything with
+another owner and give the whole directory to UID 1000:
 
 ```sh
-pwd -P
-ls -ln ./jokes.json
+find instance ! -uid 1000 -ls
+sudo chown -R 1000:1000 instance
+```
+
+No restart is needed. To check as the web user, find the Flask container
+(`flask_open`, port 8587). These commands use Docker directly, even if Compose
+reports `no configuration file provided: not found`:
+
+```sh
 docker ps --format 'table {{.ID}}\t{{.Image}}\t{{.Ports}}\t{{.Names}}'
-```
-
-Replace `WEB_CONTAINER_ID` with the ID from that row:
-
-```sh
 web=WEB_CONTAINER_ID
-docker inspect --format '{{range .Mounts}}{{println .Source "->" .Destination "rw=" .RW}}{{end}}' "$web"
-docker exec "$web" sh -c 'id; ls -ln /app/instance/data/jokes.json'
-```
-
-Confirm that the host's `instance` directory maps to `/app/instance` with
-`rw= true` and the web user is [appuser](Dockerfile). For a root-owned
-`-rw-r--r--` file, only root can write. Change just the owner through the
-mount, using the container's account name rather than guessing a host UID:
-
-```sh
-docker exec --user root "$web" sh -ec '
-  cd /app/instance
-  test ! -L data
-  test -f data/jokes.json
-  test ! -L data/jokes.json
-  chown -h appuser data/jokes.json
-' &&
 docker exec "$web" python -c 'with open("/app/instance/data/jokes.json", "r+"): print("Jokes file is writable")'
 ```
 
-The last command checks access as the web user without writing a vote or
-truncating the file. No restart is needed. If the owner also lacks write
-permission, grant it with `docker exec "$web" chmod u+rw /app/instance/data/jokes.json`
-and repeat the check. Do not delete the file, change the whole instance tree
-or run Flask as root.
+The check opens the file without writing a vote. Do not delete `jokes.json`
+(Flask would recreate it at startup and every vote would be lost), make files
+world-writable or run Flask as root.
 
 ### HTTP requests in VS Code
 

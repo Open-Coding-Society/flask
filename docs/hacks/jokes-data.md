@@ -71,7 +71,7 @@ again. Explain why it is still 3 and why `countJokes()` did not change.
 Why might a read work when a vote does not? The reader opens the file with
 `r`, but `_vote_joke` uses `r+`, which needs both read and write permission.
 For a **503** with `storage_down` in Docker, the operator can
-[check the mounted file](../../README.md#docker-joke-votes) without resetting the counters.
+[give `instance/` back to the web user](../../README.md#docker-instance-ownership) without resetting the counters.
 
 Next, compare the file reader with [the user model](../users/user-model.md).
 Which part of the request would you change to read from a database instead?
