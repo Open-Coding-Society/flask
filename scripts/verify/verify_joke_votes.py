@@ -60,6 +60,25 @@ def check_votes(app, host, origin):
     session = app.test_client()
     login = session.post("/login", data={"username": "zz_voter", "password": PASSWORD}, **options)
     check("Flask-Login session established", login.status_code == 302)
+
+    # Simulate a readable file without write permission even when the verifier runs as root.
+    def read_only(path, mode):
+        if mode == "r":
+            return open(path, mode)
+        raise PermissionError(13, "Permission denied", path)
+
+    with patch("hacks.jokes.open", read_only):
+        for path, _ in votes:
+            response = session.put(path, **options)
+            body = response.get_json()
+            check(f"{path}: storage refusal is distinct from an account refusal",
+                  response.status_code == 503 and body["code"] == "storage_down" and body["message"]
+                  and app.config["DATA_FOLDER"] not in response.get_data(as_text=True)
+                  and response.headers.get("Access-Control-Allow-Origin") == origin
+                  and response.headers.get("Access-Control-Allow-Credentials") == "true")
+        check("Reads still work and neither failed vote changed the file",
+              session.get("/api/jokes/0", **options).get_json() == joke)
+
     for path, field in votes:
         response = session.put(path + "/", **options)
         joke[field] += 1

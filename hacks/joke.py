@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify  # jsonify creates an endpoint response object
+from flask import Blueprint, current_app, jsonify  # jsonify creates an endpoint response object
 from flask_restful import Api, Resource # used for REST API building
 import requests  # used for testing 
 import random
@@ -11,6 +11,19 @@ joke_api = Blueprint('joke_api', __name__,
 
 # API generator https://flask-restful.readthedocs.io/en/latest/api.html#id1
 api = Api(joke_api)
+
+
+def _vote_response(joke_id, add_vote):
+    try:
+        add_vote(joke_id)
+    except PermissionError as error:
+        current_app.logger.error("Cannot update joke %s. Check the jokes file permissions: %s", joke_id, error)
+        return {
+            "message": "Voting is unavailable. The server cannot write to the jokes file.",
+            "code": "storage_down",
+        }, 503
+    return jsonify(getJoke(joke_id))
+
 
 class JokesAPI:
     # not implemented
@@ -44,15 +57,13 @@ class JokesAPI:
     class _UpdateLike(Resource):
         @token_required()
         def put(self, id):
-            addJokeHaHa(id)
-            return jsonify(getJoke(id))
+            return _vote_response(id, addJokeHaHa)
 
     # put method: addJokeBooHoo
     class _UpdateJeer(Resource):
         @token_required()
         def put(self, id):
-            addJokeBooHoo(id)
-            return jsonify(getJoke(id))
+            return _vote_response(id, addJokeBooHoo)
 
     # building RESTapi resources/interfaces, these routes are added to Web Server
     api.add_resource(_Create, '/create/<string:joke>', '/create/<string:joke>/')

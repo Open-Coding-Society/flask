@@ -146,6 +146,53 @@ pip install -r requirements.txt
       the same environment, or log in on Pages to use its JavaScript API Runner.
       Follow `jokes-api.md` and `jokes-data.md` in the [Flask docs](docs/README.md).
 
+### Docker joke votes
+
+If GET works but a signed-in PUT logs `PermissionError` opening `jokes.json`
+with `r+`, check the file on the **Docker host**. [Compose](docker-compose.yml)
+mounts `./instance` at `/app/instance`: both paths refer to the same data.
+Rebuilding the image does not change the host file's permissions.
+
+From the host directory containing `jokes.json`, find the Flask web container
+(`flask_open`, port 8587 by default). These commands use Docker directly, even
+if Compose reports `no configuration file provided: not found`.
+
+```sh
+pwd -P
+ls -ln ./jokes.json
+docker ps --format 'table {{.ID}}\t{{.Image}}\t{{.Ports}}\t{{.Names}}'
+```
+
+Replace `WEB_CONTAINER_ID` with the ID from that row:
+
+```sh
+web=WEB_CONTAINER_ID
+docker inspect --format '{{range .Mounts}}{{println .Source "->" .Destination "rw=" .RW}}{{end}}' "$web"
+docker exec "$web" sh -c 'id; ls -ln /app/instance/data/jokes.json'
+```
+
+Confirm that the host's `instance` directory maps to `/app/instance` with
+`rw= true` and the web user is [appuser](Dockerfile). For a root-owned
+`-rw-r--r--` file, only root can write. Change just the owner through the
+mount, using the container's account name rather than guessing a host UID:
+
+```sh
+docker exec --user root "$web" sh -ec '
+  cd /app/instance
+  test ! -L data
+  test -f data/jokes.json
+  test ! -L data/jokes.json
+  chown -h appuser data/jokes.json
+' &&
+docker exec "$web" python -c 'with open("/app/instance/data/jokes.json", "r+"): print("Jokes file is writable")'
+```
+
+The last command checks access as the web user without writing a vote or
+truncating the file. No restart is needed. If the owner also lacks write
+permission, grant it with `docker exec "$web" chmod u+rw /app/instance/data/jokes.json`
+and repeat the check. Do not delete the file, change the whole instance tree
+or run Flask as root.
+
 ### HTTP requests in VS Code
 
 Install the **REST Client** extension (Huachao Mao) and open

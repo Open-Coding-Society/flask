@@ -139,6 +139,10 @@ public. Votes follow the signed-in `PUT /api` rule and both handlers use
 **401**. An inactive or restricted account can get **403**. Read the reason
 in **Data**. Neither refusal adds a vote.
 
+A **503** with `storage_down` means you passed the account check, but the
+server cannot write to the jokes file. Report it to the server operator;
+signing in again won't change the file permissions.
+
 In REST Client, sign in separately with [user_auth.http](../../api/user_auth.http)
 in the same environment before voting. Running `hacks/joke.py` directly only
 tests reads; it does **not** start Flask.

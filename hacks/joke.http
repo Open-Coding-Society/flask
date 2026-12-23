@@ -17,6 +17,7 @@ Accept: application/json
 ### Like joke 0 - first sign in with api/user_auth.http in this environment
 # Each PUT changes a stored count. Use local test data for practice.
 # Expect 200 and the updated object, 401 if signed out, or 403 if not permitted.
+# A 503 with storage_down means the server cannot write the jokes file.
 PUT {{baseUrl}}/api/jokes/like/0
 Accept: application/json
 
