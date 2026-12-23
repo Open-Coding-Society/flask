@@ -1,22 +1,17 @@
 # Jokes API: follow your first Flask request
-Run JavaScript in your browser, inspect the HTTP status and JSON data, then trace the request to Python.
+Run each Jokes request in JavaScript, see the raw response, draw it on the page, then find the Python that answered.
 - permalink: /flask/hacks/jokes-api/
 
-How many jokes does the server know? You can ask it for **one number** or
-download **every joke** and count them yourself. Try both. You do not need
-an account for these reads.
+Reference for the routes in [hacks/joke.py](../../hacks/joke.py). Reads are
+public. Votes need a signed-in account and change stored data.
 
-## Run JavaScript in your browser
+## Run a request
 
-On Pages, open **Inspect** and select **Network**. Choose **GET: Count jokes**
-and press **Run**. Switch to **GET: Read all jokes** and run again. Changing
-the selection changes the code, not the server.
-
-Pages supplies `pythonURI` and `fetchOptions`. For local work, open Pages on
-`localhost` and start your [Flask backend](../../README.md) on port 8587.
-On the published site the same code talks to the deployed Flask server.
-**PUT changes a stored vote.** Sign in on the site you're using before voting.
-Use local data for practice. Votes on the published site change shared data.
+Pages supplies `pythonURI` and `fetchOptions`. On `localhost` Pages they reach
+your [Flask backend](../../README.md) on port 8587; on the published site, the
+deployed server. Choose a request and press **Run**. **Status** and **Data**
+show the raw response. Practice votes locally: local and deployed sign-ins
+are separate, and published votes change shared data.
 
 <!-- API_RUNNER: Compare the count with the length of the list. | id: jokes -->
 ```javascript
@@ -29,9 +24,7 @@ return fetch(`${pythonURI}/api/jokes/count`, {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   })
-  .then(data => {
-    console.log('Joke count:', data.count);
-  })
+  .then(data => console.log('Joke count:', data.count))
   .catch(error => {
     throw new Error(`Could not count jokes: ${error.message}`);
   });
@@ -45,10 +38,7 @@ return fetch(`${pythonURI}/api/jokes`, {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   })
-  .then(data => {
-    console.log('List length:', data.length);
-    console.table(data);
-  })
+  .then(data => console.table(data))
   .catch(error => {
     throw new Error(`Could not read jokes: ${error.message}`);
   });
@@ -62,9 +52,7 @@ return fetch(`${pythonURI}/api/jokes/0`, {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   })
-  .then(data => {
-    console.log(data.joke);
-  })
+  .then(data => console.log(data.joke))
   .catch(error => {
     throw new Error(`Could not read joke 0: ${error.message}`);
   });
@@ -78,9 +66,7 @@ return fetch(`${pythonURI}/api/jokes/random`, {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   })
-  .then(data => {
-    console.log('Random ID:', data.id);
-  })
+  .then(data => console.log('Random ID:', data.id))
   .catch(error => {
     throw new Error(`Could not read a random joke: ${error.message}`);
   });
@@ -94,9 +80,7 @@ return fetch(`${pythonURI}/api/jokes/like/0`, {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   })
-  .then(data => {
-    console.log('Likes:', data.haha);
-  })
+  .then(data => console.log('Likes:', data.haha))
   .catch(error => {
     throw new Error(`Could not like joke 0: ${error.message}`);
   });
@@ -110,87 +94,162 @@ return fetch(`${pythonURI}/api/jokes/jeer/0`, {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   })
-  .then(data => {
-    console.log('Jeers:', data.boohoo);
-  })
+  .then(data => console.log('Jeers:', data.boohoo))
   .catch(error => {
     throw new Error(`Could not jeer joke 0: ${error.message}`);
   });
 ```
 
-## Inspect the result
+## Draw the response
 
-- **Status** shows the HTTP response code. A `404` is still a response, so
-  `.catch` doesn't see it. The first `.then` checks `response.ok` and throws,
-  and `.catch` then reports the failure. `.catch` also handles a server that
-  never answers.
-- **Data** shows the response body. The count is an object like `{"count": 18}`.
-  The list is an array. `response.json()` in the first `.then` turns the body
-  into the value the next `.then` receives as `data`. Why does one example use
-  `data.count` and the other `data.length`?
-- Each example **returns** its `fetch(...)` chain. The runner waits for that
-  chain to finish; without `return`, the example ends before any `.then` runs.
-- **Console** shows what your code prints. Try `console.log(data[0].joke)`
-  in the list example. **Network** shows the URL, method, status and response
-  even when you change what you print. Look for the GET, not the browser's
-  OPTIONS check.
-- **Sources** (or **Debugger**): add `debugger;` as the first line of each
-  `.then` and run with developer tools open. Inspect `response.status` at the
-  first pause and `data` at the second, then resume. Each `.then` sees only its
-  own parameter. Each selection runs as its own script.
+The API UI follows the API Runner. When a request answers, the section with
+the same name receives `response` (`method`, `url`, `status`, `statusText`,
+`ok` and the parsed `data`) and draws it into `outputElement`. **Play**
+redraws the last response after you edit; **Stop** stops following.
 
-For the same manual checks in VS Code, open [hacks/joke.http](../../hacks/joke.http)
-beside [hacks/joke.py](../../hacks/joke.py). Select the **local** REST Client
-environment and send the first two GET requests. Compare the response bodies
-with the browser's Data panel.
+<!-- API_UI: Draw each response on the page. | for: jokes -->
+```javascript
+// @request count
+// {"count": 18} becomes one large figure.
+const figure = document.createElement('dl');
+figure.className = 'ocs__readout ocs__readout--large';
+figure.innerHTML = '<div class="ocs__readout-item"><dt>Jokes</dt><dd></dd></div>';
+figure.querySelector('dd').textContent = response.data.count;
+outputElement.append(figure);
 
-## Find the Python method
+// @request list
+// One row per joke; the bar fills with its share of 😂 votes.
+const list = document.createElement('ul');
+list.className = 'ocs__bar-list ocs__bar-list--scroll';
+response.data.forEach(joke => {
+  const row = document.createElement('li');
+  row.innerHTML = `<div class="ocs__bar-row">
+    <strong class="ocs__bar-name"></strong><b class="ocs__bar-value"></b>
+    <progress class="ocs__progress"></progress></div>`;
+  row.querySelector('strong').textContent = joke.joke;
+  row.querySelector('b').textContent = `😂 ${joke.haha} · 😢 ${joke.boohoo}`;
+  const bar = row.querySelector('progress');
+  bar.max = joke.haha + joke.boohoo || 1;
+  bar.value = joke.haha;
+  bar.setAttribute('aria-label', `${joke.haha} of ${joke.haha + joke.boohoo} votes are 😂`);
+  list.append(row);
+});
+outputElement.append(list);
 
-[main.py](../../main.py) registers `joke_api`. In [hacks/joke.py](../../hacks/joke.py),
-find the `Blueprint` with `url_prefix='/api/jokes'`. Scroll to `api.add_resource`
-inside `JokesAPI`. Add the registered path to the prefix, then use the HTTP
-verb to choose the method.
+// @request one
+// One joke becomes a card with both counters.
+const card = document.createElement('article');
+card.className = 'ocs__card';
+card.innerHTML = `<p></p><dl class="ocs__readout">
+  <div class="ocs__readout-item"><dt>😂 Haha</dt><dd data-vote="haha"></dd></div>
+  <div class="ocs__readout-item"><dt>😢 Boohoo</dt><dd data-vote="boohoo"></dd></div></dl>`;
+card.querySelector('p').textContent = response.data.joke;
+card.querySelector('[data-vote="haha"]').textContent = response.data.haha;
+card.querySelector('[data-vote="boohoo"]').textContent = response.data.boohoo;
+outputElement.append(card);
 
-| Request | Handler | What goes into `jsonify` |
+// @request random
+// The same card, titled with the id the server picked.
+const card = document.createElement('article');
+card.className = 'ocs__card';
+card.innerHTML = `<h3></h3><p></p><dl class="ocs__readout">
+  <div class="ocs__readout-item"><dt>😂 Haha</dt><dd data-vote="haha"></dd></div>
+  <div class="ocs__readout-item"><dt>😢 Boohoo</dt><dd data-vote="boohoo"></dd></div></dl>`;
+card.querySelector('h3').textContent = `Joke ${response.data.id}`;
+card.querySelector('p').textContent = response.data.joke;
+card.querySelector('[data-vote="haha"]').textContent = response.data.haha;
+card.querySelector('[data-vote="boohoo"]').textContent = response.data.boohoo;
+outputElement.append(card);
+
+// @request like
+// A refused vote shows the server's reason; a counted vote shows the updated joke.
+if (!response.ok) {
+  const note = document.createElement('p');
+  note.className = 'ocs__callout';
+  note.textContent = `${response.status}: ${response.data?.message ?? response.statusText}`;
+  outputElement.append(note);
+  return;
+}
+const card = document.createElement('article');
+card.className = 'ocs__card';
+card.innerHTML = `<p></p><dl class="ocs__readout">
+  <div class="ocs__readout-item"><dt>😂 Haha</dt><dd></dd></div></dl>`;
+card.querySelector('p').textContent = response.data.joke;
+card.querySelector('dd').textContent = response.data.haha;
+outputElement.append(card);
+
+// @request jeer
+// Same as like, for the 😢 counter.
+if (!response.ok) {
+  const note = document.createElement('p');
+  note.className = 'ocs__callout';
+  note.textContent = `${response.status}: ${response.data?.message ?? response.statusText}`;
+  outputElement.append(note);
+  return;
+}
+const card = document.createElement('article');
+card.className = 'ocs__card';
+card.innerHTML = `<p></p><dl class="ocs__readout">
+  <div class="ocs__readout-item"><dt>😢 Boohoo</dt><dd></dd></div></dl>`;
+card.querySelector('p').textContent = response.data.joke;
+card.querySelector('dd').textContent = response.data.boohoo;
+outputElement.append(card);
+```
+
+Fixed markup goes in `innerHTML`; text from the server goes in `textContent`,
+so a joke can never add HTML to the page.
+
+## Read the chain
+
+- `return fetch(...)`: the runner waits for the returned chain. Without
+  `return`, the example ends before any `.then` runs.
+- A `404` is still a response. The first `.then` checks `response.ok` and
+  throws; `.catch` reports that and a server that never answers.
+- `response.json()` turns the body into the `data` the next `.then` receives.
+- `method: 'PUT'` comes after `...fetchOptions` because the last value wins.
+  The spread also copies `credentials: 'include'`, so the browser sends the
+  login cookie. Never paste cookies, tokens or passwords into the editor.
+
+## Route to handler
+
+[main.py](../../main.py) registers `joke_api`, the `Blueprint` with
+`url_prefix='/api/jokes'` in [hacks/joke.py](../../hacks/joke.py).
+`api.add_resource` adds each path to that prefix; the HTTP verb picks the method.
+
+| Request | Handler | Response |
 | --- | --- | --- |
-| `GET /api/jokes/count` | `_ReadCount.get()` | A dictionary with the result of `countJokes()` under `count` |
-| `GET /api/jokes` | `_Read.get()` | The list returned by `getJokes()` |
-| `GET /api/jokes/0` | `_ReadID.get(id)` | One dictionary from `getJoke(0)` if index 0 exists |
-| `GET /api/jokes/random` | `_ReadRandom.get()` | One dictionary from `getRandomJoke()` on a nonempty list |
+| `GET /api/jokes/count` | `_ReadCount.get()` | `{"count": countJokes()}` |
+| `GET /api/jokes` | `_Read.get()` | The list from `getJokes()` |
+| `GET /api/jokes/0` | `_ReadID.get(id)` | One joke from `getJoke(0)` |
+| `GET /api/jokes/random` | `_ReadRandom.get()` | One joke from `getRandomJoke()` |
+| `PUT /api/jokes/like/0` | `_UpdateLike.put(id)` | The joke after `haha` grows by one |
+| `PUT /api/jokes/jeer/0` | `_UpdateJeer.put(id)` | The joke after `boohoo` grows by one |
 
-The count handler is a good first breakpoint. Start `main.py` in the VS Code
-debugger, pause on `count = countJokes()` and resend the count request. Step
-over the call to see an integer. Step again to see `countMsg`, a dictionary.
-Continue to let `jsonify` send the response. Which line chose the key `count`?
+`/create/<string:joke>` is registered, but `_Create.post()` contains only
+`pass`: a registered route is not evidence that anything is saved.
 
-## Read before writing
+## Status codes
 
-Read joke 0 first. `PUT /api/jokes/like/0` adds one to `haha`, and
-`PUT /api/jokes/jeer/0` adds one to `boohoo`. On success, expect **200** and
-the entire updated joke. Run **GET: Read joke 0** again to check the change.
+[permissions.json](../../model/dataconfigs/permissions.json) keeps the reads
+public. Both votes use [`@token_required()`](../../api/authorize.py).
+Refusals explain themselves in `data.message` and add no vote.
 
-Why does `method: 'PUT'` come **after** `...fetchOptions`? The spread copies
-the site's defaults, including `method: 'GET'`. The last value for `method` wins.
-It also copies `credentials: 'include'`, so the browser sends an eligible
-login cookie automatically. Never paste cookies, tokens or passwords into
-the editor. Local and deployed sign-ins are separate.
+| Status | Meaning |
+| --- | --- |
+| `200` | The read or vote succeeded |
+| `401` | No usable login on this site |
+| `403` | The account is inactive or restricted |
+| `503` with `storage_down` | Signed in, but the server cannot write the jokes file; tell the server operator |
 
-Flask's [permissions](../../model/dataconfigs/permissions.json) keep the reads
-public. Votes follow the signed-in `PUT /api` rule and both handlers use
-[`@token_required()`](../../api/authorize.py). With no usable login, expect
-**401**. An inactive or restricted account can get **403**. Read the reason
-in **Data**. Neither refusal adds a vote.
+## Manual checks in VS Code
 
-A **503** with `storage_down` means you passed the account check, but the
-server cannot write to the jokes file. Report it to the server operator;
-signing in again won't change the file permissions.
+Open [hacks/joke.http](../../hacks/joke.http) beside
+[hacks/joke.py](../../hacks/joke.py), select the **local** REST Client
+environment and send the same requests. Before voting, sign in with
+[user_auth.http](../../api/user_auth.http) in that environment. Running
+`hacks/joke.py` directly tests reads only; it does not start Flask.
 
-In REST Client, sign in separately with [user_auth.http](../../api/user_auth.http)
-in the same environment before voting. Running `hacks/joke.py` directly only
-tests reads; it does **not** start Flask.
+To watch a handler, start `main.py` in the VS Code debugger, set a breakpoint
+on `count = countJokes()` and send the count request.
 
-The `/create/<string:joke>` route is registered, but `_Create.post()` contains
-only `pass`. A route in the list is not evidence that it saves anything.
-
-Next, step **into** `countJokes()` and follow
-[the data from Python to the JSON file](jokes-data.md).
+Next: [follow the data from Python to the JSON file](jokes-data.md).
