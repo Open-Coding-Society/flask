@@ -213,6 +213,9 @@ an existing one gets them in place with `python scripts/db_upgrade.py`. Nothing 
 
 #### Manual user CRUD sequence
 
+For a walkthrough of the handlers and database operations, start with
+`user-api.md` and `user-model.md` in the [Flask docs](docs/README.md).
+
 Open [api/user_crud.http](api/user_crud.http) and set `testUid` to a disposable,
 valid GitHub username that does not already exist in this app. Select **local**
 for development; the same requests also work with **deployed**, but mutate
