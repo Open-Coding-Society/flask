@@ -30,7 +30,7 @@ from api.microblog_api import microblog_api
 from api.classroom_api import classroom_api
 from api.data_export_import_api import data_export_import_api
 from api.leaderboard import dynamic_api, events_api
-from hacks.joke import joke_api  # Import the joke API blueprint
+from hacks.joke_api import joke_api  # Import the joke API blueprint
 from api.post import post_api  # Import the social media post API
 from api.congrats_api import congrats_api  # Import the congrats API
 from api.profile_game import profile_game_api  # CS Pathway Game profile persistence

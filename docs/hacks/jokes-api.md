@@ -204,10 +204,10 @@ outputElement.append(card);
 ## Trace requests in VS Code
 
 Open [hacks/joke.http](../../hacks/joke.http) beside
-[hacks/joke.py](../../hacks/joke.py), select the **local** REST Client
+[hacks/joke_api.py](../../hacks/joke_api.py), select the **local** REST Client
 environment and send the same requests. Before voting, sign in with
 [user_auth.http](../../api/user_auth.http) in that environment. Running
-`hacks/joke.py` directly tests reads only; it does not start Flask.
+`hacks/joke_api.py` directly tests reads only; it does not start Flask.
 
 To watch a handler, start `main.py` in the VS Code debugger, set a breakpoint
 on `count = countJokes()` and send the count request.
@@ -226,7 +226,7 @@ on `count = countJokes()` and send the count request.
 ## Endpoints and handlers
 
 [main.py](../../main.py) registers `joke_api`, the `Blueprint` with
-`url_prefix='/api/jokes'` in [hacks/joke.py](../../hacks/joke.py).
+`url_prefix='/api/jokes'` in [hacks/joke_api.py](../../hacks/joke_api.py).
 `api.add_resource` adds each path to that prefix; the HTTP verb picks the method.
 
 | Request | Handler | Response |

@@ -2,7 +2,7 @@
 The Python functions behind the Jokes API, and why a vote survives a server restart.
 - permalink: /flask/hacks/jokes-data/
 
-[hacks/joke.py](../../hacks/joke.py) handles HTTP; [hacks/jokes.py](../../hacks/jokes.py)
+[hacks/joke_api.py](../../hacks/joke_api.py) handles HTTP; [hacks/jokes.py](../../hacks/jokes.py)
 handles the data. `from hacks.jokes import *` connects them. The
 [Jokes API](jokes-api.md) lists the routes.
 
