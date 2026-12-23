@@ -4,7 +4,8 @@ These readings live beside the code. OCS Pages publishes them under **Topics →
 without a second authored copy.
 
 1. **Hacks:** Start with [the Jokes API](hacks/jokes-api.md), then follow
-   [the data into a JSON file](hacks/jokes-data.md). No account or SQL required.
+   [the data into a JSON file](hacks/jokes-data.md). Reads are public; votes
+   require sign-in on both localhost and the deployed site.
 2. **Users:** Compare [the user API](users/user-api.md) and
    [the user model](users/user-model.md) to see where authentication and a
    database enter the picture.
@@ -37,6 +38,13 @@ a file and avoid addresses already used by Flask lessons in Pages.
 Use relative Markdown links. Pages turns links to other readings into site links
 and pins links to source files to the imported Git commit. Fix relative paths
 after a move. Relative images and relative HTML `href` or `src` are not supported.
+
+For an interactive browser example, follow the `API_RUNNER` block in
+[the Jokes API](hacks/jokes-api.md). Put a `// @request METHOD id: Label` line
+before each complete JavaScript example in the same fence. Use `pythonURI` and
+`...fetchOptions`; the browser handles cookies and Flask decides access. Do
+not include credentials. Test the vote rules with
+`python scripts/verify/verify_joke_votes.py` from the Flask root.
 
 ## Check a change
 

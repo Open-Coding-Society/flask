@@ -3,6 +3,7 @@ from flask_restful import Api, Resource # used for REST API building
 import requests  # used for testing 
 import random
 
+from api.authorize import token_required
 from hacks.jokes import *
 
 joke_api = Blueprint('joke_api', __name__,
@@ -32,7 +33,7 @@ class JokesAPI:
         def get(self):
             return jsonify(getRandomJoke())
     
-    # getRandomJoke()
+    # countJokes()
     class _ReadCount(Resource):
         def get(self):
             count = countJokes()
@@ -41,12 +42,14 @@ class JokesAPI:
 
     # put method: addJokeHaHa
     class _UpdateLike(Resource):
+        @token_required()
         def put(self, id):
             addJokeHaHa(id)
             return jsonify(getJoke(id))
 
     # put method: addJokeBooHoo
     class _UpdateJeer(Resource):
+        @token_required()
         def put(self, id):
             addJokeBooHoo(id)
             return jsonify(getJoke(id))
@@ -71,16 +74,10 @@ if __name__ == "__main__":
     count_json = count_response.json()
     count = count_json['count']
 
-    # update likes/dislikes test sequence
+    # This client is signed out. Use the API Runner or joke.http after login to vote.
     num = str(random.randint(0, count-1)) # test a random record
     responses.append(
         requests.get(url+"/"+num)  # read joke by id
-        ) 
-    responses.append(
-        requests.put(url+"/like/"+num) # add to like count
-        ) 
-    responses.append(
-        requests.put(url+"/jeer/"+num) # add to jeer count
         ) 
 
     # obtain a random joke

@@ -29,8 +29,9 @@ and restarting the app will not replace a joke in an existing file.
 
 ## Trace two reads
 
-Open [hacks/joke.http](../../hacks/joke.http) and send the first two requests
-against your local server. Both handlers end up in `_read_jokes_file()`,
+Run **Count jokes** and **Read all jokes** in the [API Runner](jokes-api.md)
+or send the first two requests in [hacks/joke.http](../../hacks/joke.http)
+to your local server. Both handlers end up in `_read_jokes_file()`,
 which takes a shared lock and uses `json.load()` to turn the file into a
 Python list.
 
@@ -52,7 +53,9 @@ into a friendly not-found response.
 ## Follow one vote
 
 On a local test server with at least one joke, note the first record's `haha`
-value. Send the **like** request once, then read the list again.
+value. Sign in on local Pages for the [API Runner](jokes-api.md), or use
+[user_auth.http](../../api/user_auth.http) in REST Client's local environment.
+Send the **like** request once, then read the list again.
 
 1. `_UpdateLike.put(0)` calls `addJokeHaHa(0)`.
 2. `_vote_joke(0, 'haha')` takes an exclusive file lock, reads the list and

@@ -1,37 +1,106 @@
 # Jokes API: follow your first Flask request
-Send two read-only requests in VS Code and trace each URL to the Python method that builds its response.
+Run JavaScript in your browser, inspect the HTTP status and JSON data, then trace the request to Python.
 - permalink: /flask/hacks/jokes-api/
 
 How many jokes does the server know? You can ask it for **one number** or
 download **every joke** and count them yourself. Try both. You do not need
 an account for these reads.
 
-## Open the starter
+## Run JavaScript in your browser
 
-1. Open the Flask repository in VS Code and start the backend using the
-   [setup instructions](../../README.md). Open [hacks/joke.http](../../hacks/joke.http)
-   beside [hacks/joke.py](../../hacks/joke.py).
-2. Install **REST Client** by Huachao Mao. Run **REST Client: Switch Environment**
-   and select **local**. The shared `baseUrl` in `.vscode/settings.json` normally
-   points to `http://127.0.0.1:8587`. Check that the port matches your server.
-3. Click **Send Request** above the first block, then the second. Stop before
-   the `PUT` requests: those change votes. These are manual checks, not
-   automated tests.
+On Pages, open **Inspect** and select **Network**. Choose **GET: Count jokes**
+and press **Run**. Switch to **GET: Read all jokes** and run again. Changing
+the selection changes the code, not the server.
 
-```http
-### Count jokes
-GET {{baseUrl}}/api/jokes/count
-Accept: application/json
+Pages supplies `pythonURI` and `fetchOptions`. For local work, open Pages on
+`localhost` and start your [Flask backend](../../README.md) on port 8587.
+On the published site the same code talks to the deployed Flask server.
+**PUT changes a stored vote.** Sign in on the site you're using before voting.
+Use local data for practice. Votes on the published site change shared data.
 
-### Read jokes
-GET {{baseUrl}}/api/jokes
-Accept: application/json
+<!-- API_RUNNER: Compare the count with the length of the list. | id: jokes -->
+```javascript
+// @request GET count: Count jokes
+try {
+  const response = await fetch(`${pythonURI}/api/jokes/count`, {
+    ...fetchOptions,
+    method: 'GET',
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const data = await response.json();
+  console.log({ status: response.status, data });
+  console.log('Joke count:', data.count);
+} catch (error) {
+  throw new Error(`Could not count jokes: ${error.message}`);
+}
+
+// @request GET list: Read all jokes
+const response = await fetch(`${pythonURI}/api/jokes`, {
+  ...fetchOptions,
+  method: 'GET',
+});
+if (!response.ok) throw new Error(`HTTP ${response.status}`);
+const data = await response.json();
+console.log('List length:', data.length);
+console.table(data);
+
+// @request GET one: Read joke 0
+const response = await fetch(`${pythonURI}/api/jokes/0`, {
+  ...fetchOptions,
+  method: 'GET',
+});
+if (!response.ok) throw new Error(`HTTP ${response.status}`);
+const data = await response.json();
+console.log(data.joke);
+
+// @request GET random: Read a random joke
+const response = await fetch(`${pythonURI}/api/jokes/random`, {
+  ...fetchOptions,
+  method: 'GET',
+});
+if (!response.ok) throw new Error(`HTTP ${response.status}`);
+const data = await response.json();
+console.log('Random ID:', data.id);
+
+// @request PUT like: Like joke 0 (sign in)
+const response = await fetch(`${pythonURI}/api/jokes/like/0`, {
+  ...fetchOptions,
+  method: 'PUT',
+});
+if (!response.ok) throw new Error(`HTTP ${response.status}`);
+const data = await response.json();
+console.log('Likes:', data.haha);
+
+// @request PUT jeer: Jeer joke 0 (sign in)
+const response = await fetch(`${pythonURI}/api/jokes/jeer/0`, {
+  ...fetchOptions,
+  method: 'PUT',
+});
+if (!response.ok) throw new Error(`HTTP ${response.status}`);
+const data = await response.json();
+console.log('Jeers:', data.boohoo);
 ```
 
-Look for `200 OK` and a JSON content type in both responses. The first body
-starts with `{`: it is an object with a `count` field, for example `{"count": 18}`.
-The second starts with `[`: it is an array of joke objects. Does the number of
-items match `count`? A vote changes a joke, not the length of the list.
+## Inspect the result
+
+- **Status** shows the HTTP response code. `fetch` can finish even for a
+  `404`, so check `response.ok` before using the result.
+- **Data** shows the response body. The count is an object like `{"count": 18}`.
+  The list is an array. `await response.json()` turns the body into the value
+  your JavaScript uses. Why does one example use `data.count` and the other
+  `data.length`?
+- **Console** shows what your code prints. Try `console.log(data[0].joke)`
+  in the list example. **Network** shows the URL, method, status and response
+  even when you change what you print. Look for the GET, not the browser's
+  OPTIONS check.
+- **Sources** (or **Debugger**): add `debugger;` just after `await response.json()`
+  and run with developer tools open. Inspect `response.status` and `data`,
+  then resume. Each selection runs as its own script.
+
+For the same manual checks in VS Code, open [hacks/joke.http](../../hacks/joke.http)
+beside [hacks/joke.py](../../hacks/joke.py). Select the **local** REST Client
+environment and send the first two GET requests. Compare the response bodies
+with the browser's Data panel.
 
 ## Find the Python method
 
@@ -44,7 +113,7 @@ verb to choose the method.
 | --- | --- | --- |
 | `GET /api/jokes/count` | `_ReadCount.get()` | A dictionary with the result of `countJokes()` under `count` |
 | `GET /api/jokes` | `_Read.get()` | The list returned by `getJokes()` |
-| `GET /api/jokes/14` | `_ReadID.get(id)` | One dictionary from `getJoke(14)` if index 14 exists |
+| `GET /api/jokes/0` | `_ReadID.get(id)` | One dictionary from `getJoke(0)` if index 0 exists |
 | `GET /api/jokes/random` | `_ReadRandom.get()` | One dictionary from `getRandomJoke()` on a nonempty list |
 
 The count handler is a good first breakpoint. Start `main.py` in the VS Code
@@ -54,10 +123,25 @@ Continue to let `jsonify` send the response. Which line chose the key `count`?
 
 ## Read before writing
 
-`PUT /api/jokes/like/0` and `PUT /api/jokes/jeer/0` each change a stored
-counter and then return the whole updated joke. Only try them on your own
-local data. Running `hacks/joke.py` directly runs a client that sends votes
-to the deployed server; it does **not** start your local Flask app.
+Read joke 0 first. `PUT /api/jokes/like/0` adds one to `haha`, and
+`PUT /api/jokes/jeer/0` adds one to `boohoo`. On success, expect **200** and
+the entire updated joke. Run **GET: Read joke 0** again to check the change.
+
+Why does `method: 'PUT'` come **after** `...fetchOptions`? The spread copies
+the site's defaults, including `method: 'GET'`. The last value for `method` wins.
+It also copies `credentials: 'include'`, so the browser sends an eligible
+login cookie automatically. Never paste cookies, tokens or passwords into
+the editor. Local and deployed sign-ins are separate.
+
+Flask's [permissions](../../model/dataconfigs/permissions.json) keep the reads
+public. Votes follow the signed-in `PUT /api` rule and both handlers use
+[`@token_required()`](../../api/authorize.py). With no usable login, expect
+**401**. An inactive or restricted account can get **403**. Read the reason
+in **Data**. Neither refusal adds a vote.
+
+In REST Client, sign in separately with [user_auth.http](../../api/user_auth.http)
+in the same environment before voting. Running `hacks/joke.py` directly only
+tests reads; it does **not** start Flask.
 
 The `/create/<string:joke>` route is registered, but `_Create.post()` contains
 only `pass`. A route in the list is not evidence that it saves anything.
