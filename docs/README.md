@@ -41,7 +41,9 @@ after a move. Relative images and relative HTML `href` or `src` are not supporte
 
 For an interactive browser example, follow the `API_RUNNER` block in
 [the Jokes API](hacks/jokes-api.md). Put a `// @request METHOD id: Label` line
-before each complete JavaScript example in the same fence. Use `pythonURI` and
+before each complete JavaScript example in the same fence. Return the
+`fetch(...)` chain (or use `await`) so the runner waits for the response,
+and rethrow in `.catch` so the runner shows the error. Use `pythonURI` and
 `...fetchOptions`; the browser handles cookies and Flask decides access. Do
 not include credentials. Test the vote rules with
 `python scripts/verify/verify_joke_votes.py` from the Flask root.

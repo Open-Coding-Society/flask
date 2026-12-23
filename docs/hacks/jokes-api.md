@@ -21,81 +21,123 @@ Use local data for practice. Votes on the published site change shared data.
 <!-- API_RUNNER: Compare the count with the length of the list. | id: jokes -->
 ```javascript
 // @request GET count: Count jokes
-try {
-  const response = await fetch(`${pythonURI}/api/jokes/count`, {
-    ...fetchOptions,
-    method: 'GET',
+return fetch(`${pythonURI}/api/jokes/count`, {
+  ...fetchOptions,
+  method: 'GET',
+})
+  .then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  })
+  .then(data => {
+    console.log('Joke count:', data.count);
+  })
+  .catch(error => {
+    throw new Error(`Could not count jokes: ${error.message}`);
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const data = await response.json();
-  console.log({ status: response.status, data });
-  console.log('Joke count:', data.count);
-} catch (error) {
-  throw new Error(`Could not count jokes: ${error.message}`);
-}
 
 // @request GET list: Read all jokes
-const response = await fetch(`${pythonURI}/api/jokes`, {
+return fetch(`${pythonURI}/api/jokes`, {
   ...fetchOptions,
   method: 'GET',
-});
-if (!response.ok) throw new Error(`HTTP ${response.status}`);
-const data = await response.json();
-console.log('List length:', data.length);
-console.table(data);
+})
+  .then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  })
+  .then(data => {
+    console.log('List length:', data.length);
+    console.table(data);
+  })
+  .catch(error => {
+    throw new Error(`Could not read jokes: ${error.message}`);
+  });
 
 // @request GET one: Read joke 0
-const response = await fetch(`${pythonURI}/api/jokes/0`, {
+return fetch(`${pythonURI}/api/jokes/0`, {
   ...fetchOptions,
   method: 'GET',
-});
-if (!response.ok) throw new Error(`HTTP ${response.status}`);
-const data = await response.json();
-console.log(data.joke);
+})
+  .then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  })
+  .then(data => {
+    console.log(data.joke);
+  })
+  .catch(error => {
+    throw new Error(`Could not read joke 0: ${error.message}`);
+  });
 
 // @request GET random: Read a random joke
-const response = await fetch(`${pythonURI}/api/jokes/random`, {
+return fetch(`${pythonURI}/api/jokes/random`, {
   ...fetchOptions,
   method: 'GET',
-});
-if (!response.ok) throw new Error(`HTTP ${response.status}`);
-const data = await response.json();
-console.log('Random ID:', data.id);
+})
+  .then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  })
+  .then(data => {
+    console.log('Random ID:', data.id);
+  })
+  .catch(error => {
+    throw new Error(`Could not read a random joke: ${error.message}`);
+  });
 
 // @request PUT like: Like joke 0 (sign in)
-const response = await fetch(`${pythonURI}/api/jokes/like/0`, {
+return fetch(`${pythonURI}/api/jokes/like/0`, {
   ...fetchOptions,
   method: 'PUT',
-});
-if (!response.ok) throw new Error(`HTTP ${response.status}`);
-const data = await response.json();
-console.log('Likes:', data.haha);
+})
+  .then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  })
+  .then(data => {
+    console.log('Likes:', data.haha);
+  })
+  .catch(error => {
+    throw new Error(`Could not like joke 0: ${error.message}`);
+  });
 
 // @request PUT jeer: Jeer joke 0 (sign in)
-const response = await fetch(`${pythonURI}/api/jokes/jeer/0`, {
+return fetch(`${pythonURI}/api/jokes/jeer/0`, {
   ...fetchOptions,
   method: 'PUT',
-});
-if (!response.ok) throw new Error(`HTTP ${response.status}`);
-const data = await response.json();
-console.log('Jeers:', data.boohoo);
+})
+  .then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  })
+  .then(data => {
+    console.log('Jeers:', data.boohoo);
+  })
+  .catch(error => {
+    throw new Error(`Could not jeer joke 0: ${error.message}`);
+  });
 ```
 
 ## Inspect the result
 
-- **Status** shows the HTTP response code. `fetch` can finish even for a
-  `404`, so check `response.ok` before using the result.
+- **Status** shows the HTTP response code. A `404` is still a response, so
+  `.catch` doesn't see it. The first `.then` checks `response.ok` and throws,
+  and `.catch` then reports the failure. `.catch` also handles a server that
+  never answers.
 - **Data** shows the response body. The count is an object like `{"count": 18}`.
-  The list is an array. `await response.json()` turns the body into the value
-  your JavaScript uses. Why does one example use `data.count` and the other
-  `data.length`?
+  The list is an array. `response.json()` in the first `.then` turns the body
+  into the value the next `.then` receives as `data`. Why does one example use
+  `data.count` and the other `data.length`?
+- Each example **returns** its `fetch(...)` chain. The runner waits for that
+  chain to finish; without `return`, the example ends before any `.then` runs.
 - **Console** shows what your code prints. Try `console.log(data[0].joke)`
   in the list example. **Network** shows the URL, method, status and response
   even when you change what you print. Look for the GET, not the browser's
   OPTIONS check.
-- **Sources** (or **Debugger**): add `debugger;` just after `await response.json()`
-  and run with developer tools open. Inspect `response.status` and `data`,
-  then resume. Each selection runs as its own script.
+- **Sources** (or **Debugger**): add `debugger;` as the first line of each
+  `.then` and run with developer tools open. Inspect `response.status` at the
+  first pause and `data` at the second, then resume. Each `.then` sees only its
+  own parameter. Each selection runs as its own script.
 
 For the same manual checks in VS Code, open [hacks/joke.http](../../hacks/joke.http)
 beside [hacks/joke.py](../../hacks/joke.py). Select the **local** REST Client
