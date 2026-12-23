@@ -141,6 +141,8 @@ pip install -r requirements.txt
 
   - Basic API test
     - [Jokes](http://localhost:8587/api/jokes/)
+    - Open [hacks/joke.http](hacks/joke.http) and try the two read-only starters.
+      Follow `jokes-api.md` and `jokes-data.md` in the [Flask docs](docs/README.md).
 
 ### HTTP requests in VS Code
 

@@ -1,8 +1,13 @@
 # Flask docs
 
-Start with [the user API](users/user-api.md) and [the user model](users/user-model.md).
 These readings live beside the code. OCS Pages publishes them under **Topics → Flask**
 without a second authored copy.
+
+1. **Hacks:** Start with [the Jokes API](hacks/jokes-api.md), then follow
+   [the data into a JSON file](hacks/jokes-data.md). No account or SQL required.
+2. **Users:** Compare [the user API](users/user-api.md) and
+   [the user model](users/user-model.md) to see where authentication and a
+   database enter the picture.
 
 ## Add a reading
 

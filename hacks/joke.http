@@ -6,13 +6,14 @@ Accept: application/json
 GET {{baseUrl}}/api/jokes
 Accept: application/json
 
-### Read one joke - expect 200 and an array
+### Read one joke - expect 200 and one object when index 14 exists
 GET {{baseUrl}}/api/jokes/14
 Accept: application/json
 
-### Update joke likes - expect 200 and an array
+### Update joke likes - local test data only; expect 200 and the updated object
 PUT {{baseUrl}}/api/jokes/like/0
 Accept: application/json
 
-### Update joke jeers - expect 200 and an array
+### Update joke jeers - local test data only; expect 200 and the updated object
 PUT {{baseUrl}}/api/jokes/jeer/0
+Accept: application/json
