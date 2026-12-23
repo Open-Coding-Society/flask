@@ -1,22 +1,21 @@
 # Jokes API Reference
-Reference for the endpoints in `flask` repo [hacks/joke.py](../../hacks/joke.py).
+Explore Flask endpoints, send requests, and visualize responses.
 - permalink: /flask/hacks/jokes-api/
 
-This reference is designed to work in conjunction with the `pages` repo.  Pages supplies variable definitions for `pythonURI` and `fetchOptions`.  
+Pages supplies `pythonURI` and `fetchOptions`.
 
-- In Browser, accsss pages web app on deployed or localhost, Consider this steps to ensure your intend software is up to date.
-  - Flask localhost, start flask server (ie python main.py)
-  - Flask localhost, commit and push latest changes of this file to GitHub
-  - Pages localhost, make import
-- Browser link, access permalink to load test pages
+**Local development**
 
-## Explore each request in Pages
+- Flask: `python main.py`
+- Pages: `make dev lessons/flask`
 
-API runner.  Allows you to make a request to the Python server.
+## Explore requests in Pages
 
-- **Play** starts the selected `request` and sends `response` to API UI runner
-- **Dropdown Selector** allows you to change the  `request`
-- See the raw `response` in the API runner console.
+- Select a request from the dropdown.
+- Click **Run** to send it to Flask.
+- Check **Status** and **Data** for the response.
+
+GET reads data. PUT requires sign-in and updates stored votes.
 
 <!-- API_RUNNER: Compare the count with the length of the list. | id: jokes -->
 ```javascript
@@ -105,12 +104,13 @@ return fetch(`${pythonURI}/api/jokes/jeer/0`, {
   });
 ```
 
-## Draw the response in Pages
+## Draw responses in Pages
 
-The API UI (response) follows the API Runner (request).
+API UI automatically draws each response.
 
-- **Play** redraws the last response.
-- **Stop** edit JavaScript **Play** allows you replay last response.
+- Click **Stop** to pause automatic updates.
+- Edit the JavaScript.
+- Click **Play** to redraw the last response without another request.
 
 <!-- API_UI: Draw each response on the page. | for: jokes -->
 ```javascript
@@ -201,7 +201,7 @@ card.querySelector('dd').textContent = response.data.boohoo;
 outputElement.append(card);
 ```
 
-## Explore request/response in VS Code
+## Trace requests in VS Code
 
 Open [hacks/joke.http](../../hacks/joke.http) beside
 [hacks/joke.py](../../hacks/joke.py), select the **local** REST Client
@@ -211,8 +211,6 @@ environment and send the same requests. Before voting, sign in with
 
 To watch a handler, start `main.py` in the VS Code debugger, set a breakpoint
 on `count = countJokes()` and send the count request.
-
-Next: [follow the data from Python to the JSON file](jokes-data.md).
 
 ## Read the request chain
 
@@ -225,7 +223,7 @@ Next: [follow the data from Python to the JSON file](jokes-data.md).
   The spread also copies `credentials: 'include'`, so the browser sends the
   login cookie. Never paste cookies, tokens or passwords into the editor.
 
-## Implementation reference
+## Endpoints and handlers
 
 [main.py](../../main.py) registers `joke_api`, the `Blueprint` with
 `url_prefix='/api/jokes'` in [hacks/joke.py](../../hacks/joke.py).
@@ -255,3 +253,5 @@ Refusals explain themselves in `data.message` and add no vote.
 | `401` | No usable login on this site |
 | `403` | The account is inactive or restricted |
 | `503` with `storage_down` | Signed in, but the server cannot write the jokes file; tell the server operator |
+
+Next: [follow the data from Python to the JSON file](jokes-data.md).
