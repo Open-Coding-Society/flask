@@ -1,6 +1,7 @@
 # Jokes data: follow a joke into a JSON file
 The Python functions behind the Jokes API, and why a vote survives a server restart.
-- permalink: /flask/hacks/jokes-data/
+- breadcrumb: true
+- permalink: /flask/api/easy/jokes-data
 
 [hacks/joke_api.py](../../hacks/joke_api.py) handles HTTP; [hacks/jokes.py](../../hacks/jokes.py)
 handles the data. `from hacks.jokes import *` connects them. The
