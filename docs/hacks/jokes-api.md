@@ -1,7 +1,7 @@
 # Jokes API Reference
 Explore Flask endpoints, send requests, and visualize responses.
 - breadcrumb: true
-- permalink: /flask/api/easy/joke-api/
+- permalink: /flask/api/easy/jokes-api/
 
 Pages supplies `pythonURI` and `fetchOptions`.
 
