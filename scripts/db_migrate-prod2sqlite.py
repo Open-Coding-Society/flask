@@ -63,6 +63,7 @@ EXPORT_ENDPOINTS = {
     'skill_snapshots':        '/api/export/skill_snapshots',
     'presence':               '/api/export/presence',  # one bundle, see model/presence_backup.py
     'events':                 '/api/export/events',    # one bundle, see model/event_backup.py
+    'activity_sessions':      '/api/export/activity_sessions',
 }
 
 # Data types that require paginated fetching
@@ -815,6 +816,15 @@ def load_event_bundle(events_data):
             print(f"    - {err}")
 
 
+def load_activity_sessions(rows):
+    """Tries at a lesson's activities."""
+    from activities.backup import import_activity_sessions
+    stats = import_activity_sessions(rows)
+    print(f"  Loaded {stats['imported']} activity sessions, {stats['skipped']} skipped, {stats['failed']} failed.")
+    for err in stats['errors'][:3]:
+        print(f"    - {err}")
+
+
 def load_all(all_data):
     """Load all data types into the local database in dependency order."""
     user_uid_map = {u.get('id'): u.get('uid') for u in all_data.get('users', []) if u.get('id') and u.get('uid')}
@@ -838,6 +848,8 @@ def load_all(all_data):
                           lambda: load_skill_snapshots(all_data.get('skill_snapshots', []))),
         ('presence',      lambda: load_presence(all_data.get('presence', {}))),
         ('events',        lambda: load_event_bundle(all_data.get('events', {}))),
+        ('activity_sessions',
+                          lambda: load_activity_sessions(all_data.get('activity_sessions', []))),
     ]
 
     for name, loader in loaders:
