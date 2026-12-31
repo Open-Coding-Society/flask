@@ -32,6 +32,7 @@ class _Redeem(Resource):
         """{"uid", "code", "newPassword"}: sets the password if the code is right. Open to anyone, and limited
         by permissions.json."""
         body = json_object()
+        # nosemgrep: flask-account-from-request - the person is locked out, so no one is signed in; the one-time code for this uid is the proof
         uid, code, password = body.get('uid'), body.get('code'), body.get('newPassword')
         if not all(isinstance(value, str) and value for value in (uid, code, password)):
             return {'message': 'uid, code, and newPassword are required'}, 400
