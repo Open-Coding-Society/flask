@@ -72,6 +72,10 @@ pip install -r requirements.txt
   ```shell
   # Port configuration
   # FLASK_PORT=8001
+  # Optional: website, business or education, when this server is for an OCS-in-a-Kit site. It sets what the roles are called
+  # and who can sign up (see model/dataconfigs/README.md). Leave it out for Open Coding Society itself.
+  # The starting accounts are named after the kit's roles (manager, student) unless they are named below.
+  # KIT=business
   # Admin user reset password 
   DEFAULT_PASSWORD='123Qwerty!'
   DEFAULT_PFP='default.png'
@@ -93,7 +97,7 @@ pip install -r requirements.txt
   # Convience user defaults
   MY_NAME='John Mortensen'
   MY_UID='jm1021'
-  MY_ROLE='admin'
+  MY_ROLE='Admin'  # as written in account_types.json: 'admin' would not be an Admin
   # Obtain key, [Google AI Studio](https://aistudio.google.com/api-keys)
   GEMINI_API_KEY=xxxxx
   GEMINI_SERVER=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent

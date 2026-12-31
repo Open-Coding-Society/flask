@@ -618,7 +618,11 @@ def initPersonaUsers():
     Each user gets their namesake persona plus random selections from other categories.
     """
     import random
+    from model import account_types
     from model.user import User
+
+    if not account_types.in_kit("User"):  # a Website has no member to give a persona to
+        return
     
     with app.app_context():
         """Ensure personas exist first"""

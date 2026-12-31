@@ -89,6 +89,11 @@ def _consume_reset_token(uid, token):
         return True
 
 
+def _who_to_ask():
+    """Who opens the Guest Window, in the words of this server's kit: a teacher, a manager, an owner."""
+    return account_types.with_article(account_types.name_of('staff')).lower()
+
+
 def _without_password(user_data):
     """Strip the password hash before a user dict goes out over a general-purpose
     API response. The admin-only backup/export endpoints in data_export_import_api.py
@@ -243,8 +248,10 @@ class UserAPI:
             # token; a type that is active on sign-up (a guest) is activated at once; any other
             # type stays inactive until a Teacher/Admin verifies it.
             account_type = account_types.get(body.get('accountType'))
+            if not account_types.in_kit(account_type['role']):
+                return {'message': 'This site does not have that kind of account.'}, 403
             if account_types.requires_open_window(account_type) and not guest_window.is_open():
-                return {'message': 'Guest sign-up is closed right now. Ask a teacher to open the Guest Window.'}, 403
+                return {'message': f'Guest sign-up is closed right now. Ask {_who_to_ask()} to open the Guest Window.'}, 403
             if body.get('password') is None and not account_types.needs_github_check(account_type):
                 return {'message': 'A password is required'}, 400
 
@@ -560,7 +567,7 @@ class UserAPI:
                     if not account_types.role_requires_open_window(user.role):
                         return {'message': 'This account has expired'}, 403
                     if not guest_window.is_open():
-                        return {'message': 'This account has expired, and the Guest Window is closed. Ask a teacher to open it.'}, 403
+                        return {'message': f'This account has expired, and the Guest Window is closed. Ask {_who_to_ask()} to open it.'}, 403
                     user.activate()
                             
                 # Check if user is found
@@ -842,6 +849,8 @@ class UserAPI:
 
             # Create User object with auto-generated name
             user_obj = User(name=name, uid=uid, password=password)
+            if not account_types.in_kit(user_obj.role):
+                return {'message': 'This site does not have that kind of account.'}, 403
 
             # Build cleaned body with all fields filled
             cleaned_body = {

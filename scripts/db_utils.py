@@ -17,6 +17,7 @@ import requests
 # Add the root directory to sys.path so app imports work
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from main import app
+from model import account_types
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 
@@ -31,13 +32,16 @@ PASSWORD = app.config['ADMIN_PASSWORD']
 # This list MUST match the users initUsers() seeds (model/user.py), otherwise a
 # seeded user's production row is pulled but then silently dropped by the loader
 # as "already exists", losing that user's real grade_data/ap_exam/sections.
+# A kit makes only the ones whose role it has.
+STARTING_ROLES = {
+    'ADMIN_UID': account_types.admin_role(),
+    'USER_UID': 'User',
+    'TEACHER_UID': 'Teacher',
+    'MY_UID': app.config['MY_ROLE'],
+}
 DEFAULT_DATA = {
-    'users': [
-        app.config.get('ADMIN_UID'),
-        app.config.get('USER_UID'),
-        app.config.get('TEACHER_UID'),
-        app.config.get('MY_UID'),
-    ],
+    'users': [app.config[setting] for setting, role in STARTING_ROLES.items()
+              if app.config[setting] and account_types.in_kit(role)],
     'sections': ['CSA', 'CSP', 'Robotics', 'CSSE', 'CSH'],
     'topics': [
         '/lessons/flask-introduction',

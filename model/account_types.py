@@ -46,6 +46,19 @@ signup names no type, or one that is not listed. essential_roles are the roles o
 one active account must always remain. admin_role is the one role that can do everything, and the
 only one that can make another account the same. staff_roles are the roles that manage accounts:
 they see the staff controls in the Account Administration screen.
+
+Kits. Every OCS-in-a-Kit site has the same roles and calls them by its own names: staff is a Teacher at a
+school, a Manager at a business and an Owner on a website. The KIT setting says which kit this server is.
+Without it nothing below applies.
+  role_definitions         each role's name in the kits (admin, staff, member, collaborator, guest), and the
+                           role that is stored on the accounts. What an account may do follows the stored role,
+                           so it is the same in every kit, and a server can change kits without changing accounts.
+  kits                     for each kit, its roles: the name people see, and the role_definitions entry it is.
+                           A role that is not listed is not in the kit: nobody can sign up as it or be given it.
+  asks_school              optional, false by default. The kit's sign-up form asks for a Student ID and school,
+                           for the types that ask for them.
+  google_sign_in           optional, false by default. The kit verifies emails with Google, for the types that
+                           have google_verified_domains. Without it a Teacher/Admin approves every member.
 """
 import json
 import os
@@ -107,17 +120,125 @@ def _check(data):
                 raise ValueError(f"account_types.json: {name}.{key} must be text that is not blank")
         if account_type.get("requires_open_window") and "window_max_minutes" not in account_type:
             raise ValueError(f"account_types.json: {name} needs window_max_minutes")
+    for kit in _kits(data):
+        _check(_for_kit(data, kit))
+
+
+def _roles(data):
+    return {t["role"] for t in data["account_types"].values()} | set(data["staff_roles"])
+
+
+def _kits(data):
+    """The kits in the data, each checked, so a mistake in one stops every server and not only that kit's."""
+    kits, definitions = data.get("kits", {}), data.get("role_definitions", {})
+    for name in ("admin", "staff", "member"):  # every server names its starting accounts after these three
+        if name not in definitions:
+            raise ValueError(f"account_types.json: role_definitions needs {name}")
+    known = _roles(data)
+    for name, definition in definitions.items():
+        if definition.get("role") not in known:
+            raise ValueError(f"account_types.json: role_definitions.{name} has the role {definition.get('role')}, "
+                             "which no account type or staff role has")
+    for kit, chosen in kits.items():
+        extra = set(chosen) - {"roles", "asks_school", "google_sign_in"}
+        if extra:
+            raise ValueError(f"account_types.json: {kit} has {', '.join(sorted(extra))}, which is not a setting of a kit")
+        for flag in ("asks_school", "google_sign_in"):
+            if not isinstance(chosen.get(flag, False), bool):
+                raise ValueError(f"account_types.json: {kit}.{flag} must be true or false")
+        if not isinstance(chosen.get("roles"), dict):
+            raise ValueError(f"account_types.json: {kit}.roles must give each of the kit's names the role it is")
+        used = list(chosen["roles"].values())
+        for name, definition in chosen["roles"].items():
+            if not name.strip():
+                raise ValueError(f"account_types.json: {kit} has a role with a blank name")
+            if definition not in definitions:
+                raise ValueError(f"account_types.json: {kit} calls {name} a {definition}, which is not in role_definitions")
+            if used.count(definition) > 1:
+                raise ValueError(f"account_types.json: {kit} has two names for {definition}")
+        for role in data["essential_roles"]:
+            if role not in _kit_names(data, kit):
+                raise ValueError(f"account_types.json: {kit} has no name for {role}, which every site needs")
+    return kits
+
+
+def _kit_names(data, kit):
+    """{the role stored on accounts: what this kit calls it}, for the roles the kit has."""
+    return {data["role_definitions"][definition]["role"]: name for name, definition in data["kits"][kit]["roles"].items()}
+
+
+def _for_kit(data, kit):
+    """The data as a server of this kit uses it. A type the kit does not have stays in the data, because
+    permissions.json and accounts from before may name its role, but it is not offered."""
+    chosen, names = data["kits"][kit], _kit_names(data, kit)
+    types = {}
+    for type_id, account_type in data["account_types"].items():
+        changed = dict(account_type)
+        if account_type["role"] not in names:
+            changed.pop("signup_label", None)
+            changed["staff_created"] = False
+        elif "signup_label" in account_type:
+            changed["signup_label"] = f"I am {with_article(names[account_type['role']])}"
+        if not chosen.get("asks_school"):
+            changed["asks_school"] = False
+        if not chosen.get("google_sign_in"):
+            changed["google_verified_domains"] = []
+            changed.pop("google_signin_domains", None)
+            changed.pop("google_prompt", None)
+        types[type_id] = changed
+    offered = [type_id for type_id, t in types.items() if "signup_label" in t]
+    if not offered:
+        raise ValueError(f"account_types.json: nobody can sign up to the {kit} kit: it has none of the roles that are offered")
+    default = data["default_account_type"]
+    without_kits = {key: value for key, value in data.items() if key != "kits"}
+    return {**without_kits, "account_types": types, "default_account_type": default if default in offered else offered[0]}
+
+
+def with_article(name):
+    """A role's name in a sentence: a Manager, an Owner, an Advisor, a User."""
+    return f"{'an' if name[0].upper() in 'AEIO' else 'a'} {name}"
 
 
 def _read():
+    """The data and the names of this server's kit: its own when KIT is set, else the data as it is and no names."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dataconfigs", "account_types.json")
     with open(path) as fh:
         data = json.load(fh)
     _check(data)
-    return data
+    kit = os.environ.get("KIT", "").strip().lower()
+    if not kit:
+        return data, {}
+    if kit not in data.get("kits", {}):
+        raise ValueError(f"KIT is {kit}, which is not a kit in account_types.json: {', '.join(data.get('kits', {}))}")
+    return _for_kit(data, kit), _kit_names(data, kit)
 
 
-_data = _read()
+_data, _names = _read()
+
+
+def is_kit():
+    """Whether this server is one of the kits (KIT is set)."""
+    return bool(_names)
+
+
+def in_kit(role):
+    """Whether this server has the role at all. A server that is not a kit has every role."""
+    return not is_kit() or role in _names
+
+
+def shown_name(role):
+    """What people see for a role stored on an account: the kit's name for it (Manager), or the role itself (Teacher)."""
+    return _names.get(role, role)
+
+
+def name_of(definition):
+    """What people see for a role_definitions entry, such as "staff"."""
+    return shown_name(_data["role_definitions"][definition]["role"])
+
+
+def known_roles():
+    """Every role the data has, in this kit or not."""
+    return _roles(_data)
 
 
 def get(name):
@@ -176,9 +297,9 @@ def staff_roles():
 def assignable_roles():
     """Every role an existing account can be given: the account types' roles, then the staff roles.
     A type limited to a list of requests is for sign-up only: giving it to an existing account
-    would limit that account at once, and its lifetime could end it."""
+    would limit that account at once, and its lifetime could end it. Only the roles this kit has."""
     roles = [t["role"] for t in _data["account_types"].values() if "allowed_requests" not in t]
-    return tuple(roles + [r for r in _data["staff_roles"] if r not in roles])
+    return tuple(r for r in roles + [r for r in _data["staff_roles"] if r not in roles] if in_kit(r))
 
 
 def admin_role():
