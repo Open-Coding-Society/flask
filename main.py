@@ -168,7 +168,7 @@ def limit_session_accounts():
 
 @app.context_processor
 def inject_user():
-    return dict(current_user=current_user)
+    return dict(current_user=current_user, shown_role=account_types.shown_name)
 
 # Helper function to check if the URL is safe for redirects
 def is_safe_url(target):

@@ -55,19 +55,23 @@ cors = CORS(
 )
 
 
+# The starting accounts are named after their roles, in the words of this server's kit (KIT, in
+# model/dataconfigs/README.md): teacher, or manager or owner. The settings below win over that.
+from model import account_types  # here and not at the top: it reads KIT, which may come from .env
+_admin, _staff, _member = (account_types.name_of(definition) for definition in ('admin', 'staff', 'member'))
 # Admin Defaults
-app.config['ADMIN_USER'] = os.environ.get('ADMIN_USER') or 'Admin Name'
-app.config['ADMIN_UID'] = os.environ.get('ADMIN_UID') or 'admin'
+app.config['ADMIN_USER'] = os.environ.get('ADMIN_USER') or f'{_admin} Name'
+app.config['ADMIN_UID'] = os.environ.get('ADMIN_UID') or _admin.lower()
 app.config['ADMIN_PASSWORD'] = os.environ.get('ADMIN_PASSWORD') or os.environ.get('DEFAULT_PASSWORD') or '123Qwerty!'
 app.config['ADMIN_PFP'] = os.environ.get('ADMIN_PFP') or 'default.png'
 # Teacher Defaults
-app.config['TEACHER_USER'] = os.environ.get('TEACHER_USER') or 'Teacher Name'
-app.config['TEACHER_UID'] = os.environ.get('TEACHER_UID') or 'teacher'
+app.config['TEACHER_USER'] = os.environ.get('TEACHER_USER') or f'{_staff} Name'
+app.config['TEACHER_UID'] = os.environ.get('TEACHER_UID') or _staff.lower()
 app.config['TEACHER_PASSWORD'] = os.environ.get('TEACHER_PASSWORD') or os.environ.get('DEFAULT_PASSWORD') or '123Qwerty!'
 app.config['TEACHER_PFP'] = os.environ.get('TEACHER_PFP') or 'default.png'
 # Default User Defaults
-app.config['USER_NAME'] = os.environ.get('USER_NAME') or 'User Name'
-app.config['USER_UID'] = os.environ.get('USER_UID') or 'user'
+app.config['USER_NAME'] = os.environ.get('USER_NAME') or f'{_member} Name'
+app.config['USER_UID'] = os.environ.get('USER_UID') or _member.lower()
 app.config['USER_PASSWORD'] = os.environ.get('USER_PASSWORD') or os.environ.get('DEFAULT_PASSWORD') or '123Qwerty!'
 app.config['USER_PFP'] = os.environ.get('USER_PFP') or 'default.png'
 # Defaults
@@ -81,9 +85,9 @@ app.config['RESET_TOKEN_SECRET'] = os.environ.get('RESET_TOKEN_SECRET')
 # OAuth client ID a student's Google ID token must be issued for. No default: unset means
 # no signup is auto-activated.
 app.config['GOOGLE_CLIENT_ID'] = os.environ.get('GOOGLE_CLIENT_ID')
-# Convenience user
+# Convenience user. A kit has one only when MY_UID is set
 app.config['MY_NAME'] = os.environ.get('MY_NAME') or 'convenience'
-app.config['MY_UID'] = os.environ.get('MY_UID') or 'convenience'
+app.config['MY_UID'] = os.environ.get('MY_UID') or ('' if account_types.is_kit() else 'convenience')
 app.config['MY_PASSWORD'] = os.environ.get('MY_PASSWORD') or os.environ.get('DEFAULT_PASSWORD') or '123Qwerty!'
 app.config['MY_PFP'] = os.environ.get('MY_PFP') or 'default.png'
 app.config['MY_ROLE'] = os.environ.get('MY_ROLE') or 'User'

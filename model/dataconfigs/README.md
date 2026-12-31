@@ -6,7 +6,7 @@ something, or what a form offers, reads these files; it does not name a role, a 
 
 | File | What it holds | Read by | Served to the pages by |
 |---|---|---|---|
-| `account_types.json` | The kinds of account, their roles, who counts as staff, how long a verification lasts, what each type may do, and how each behaves on the sign-up form | `model/account_types.py` | `GET /api/signup-options` (the form's part only) |
+| `account_types.json` | The kinds of account, their roles, who counts as staff, how long a verification lasts, what each type may do, how each behaves on the sign-up form, and what each kit calls the roles | `model/account_types.py` | `GET /api/signup-options` (the form's part only) |
 | `schools.json` | The schools a student can choose at sign-up | `model/schools.py` | `GET /api/signup-options` |
 | `permissions.json` | Who may make each request: open to anyone, any signed-in account, or only some roles | `model/permissions.py` | not sent |
 | `event_rules.json` | The event lifecycle, what each status allows, who may publish, an event's own roles, features, file kinds and sizes, the check-in code length, the S3 prefix, field size limits | `model/event_rules.py` | `GET /api/event/options` |
@@ -38,6 +38,8 @@ Top level:
 | `verification_exempt_roles` | Roles that are never re-verified. |
 | `default_account_type` | The type used when a sign-up names none, or one that is not listed. It must be offered on the sign-up form (have a `signup_label`). |
 | `account_types` | The types, by name. See below. |
+| `role_definitions` | The five roles the kits share, and the role stored on the accounts for each. See "The kits". |
+| `kits` | For each OCS-in-a-Kit site, what it calls each role. See "The kits". |
 
 Each entry in `account_types` has a `role` (every type needs its own) and any of these. The comments
 at the top of `model/account_types.py` are the full reference; the groups are:
@@ -55,6 +57,37 @@ at the top of `model/account_types.py` are the full reference; the groups are:
 
 A type that skips the GitHub check must have a list of allowed requests and the Guest Window, and its
 role cannot be a staff role. The loader refuses anything else.
+
+### The kits
+
+Every OCS-in-a-Kit site has the same roles under its own names:
+
+| `role_definitions` | Stored on the account | Website | Business | Education |
+|---|---|---|---|---|
+| `admin` | `Admin` | Admin | Admin | Admin |
+| `staff` | `Teacher` | Owner | Manager | Teacher |
+| `member` | `User` | none | User | Student |
+| `collaborator` | `Mentor` | none | Advisor | Mentor |
+| `guest` | `Guest` | Guest | Guest | Guest |
+
+**Same row, same access.** What an account may do follows the stored role, so a Manager can do what a Teacher can, and
+`permissions.json` is the same for every kit. Only the words people see change.
+
+The `KIT` setting (`website`, `business` or `education`, in `.env`) says which kit a server is. **Without it nothing here
+applies**, and the server works as it does for Open Coding Society. With it:
+
+- The sign-up form offers the kit's own names ("I am an Advisor"). A role the kit does not have cannot sign up, be created
+  or be given to an account. A Website has no member, so only guests can sign up.
+- The form asks for a school only with `"asks_school": true`, and verifies emails with Google only with
+  `"google_sign_in": true`. Without Google, staff approve every member. The Google domains are the ones in the account type,
+  so a school puts its own there.
+- The starting accounts are named after the kit's roles (`manager`, `student`), and only for the roles it has. The
+  `ADMIN_`, `TEACHER_` and `USER_` settings still win. The "convenience" account is made only when `MY_UID` is set.
+- The user table shows the kit's names. The API still sends and takes the stored role.
+- Restoring a backup keeps every account as it was, also one whose role the kit does not have.
+
+To change a name, change it in the kit's `roles`. To add a kit, add an entry to `kits`. Every kit is checked at startup on
+every server, whichever kit it is. `python scripts/verify/verify_kit_roles.py` starts a server as each one.
 
 ## schools.json
 
@@ -213,8 +246,8 @@ never ends up with nothing to choose.
 1. **Add a school:** add an entry to `schools.json`, restart.
 2. **Add an account type:** add it to `account_types.json` with its own `role` and, to offer it on the
    form, a `signup_label`. Say how it behaves with the flags above. Restart. No page change.
-3. **Rename a role** (say `Teacher` becomes `Instructor`): change it in `staff_roles`, in the type, and in
-   the accounts already saved (a database update: roles are stored on each account). Code does not name
+3. **Rename a role** people see: change it in the kit's `roles`. To rename the stored one (say `Teacher` becomes
+   `Instructor`): change it in `staff_roles`, in the type, in `role_definitions`, and in the accounts already saved (a database update: roles are stored on each account). Code does not name
    the roles, so that is all.
 4. **Add or change a route:** guard the route (`@token_required()` for `signed_in`, `@token_required([...])` for
    roles). If the path above it already gives the right group, that is all. Otherwise add a line to `paths` for it.
@@ -222,6 +255,7 @@ never ends up with nothing to choose.
    only when it is meant for people with no account, and never in `legacy_open`.
 5. **Run the checks** from the repo root, each against a throwaway database:
    `python scripts/verify/verify_signup_options.py` (what the form is told),
+   `python scripts/verify/verify_kit_roles.py` (each kit's names, sign-up and starting accounts),
    `python scripts/verify/verify_account_admin.py`,
    `python scripts/verify/verify_activation.py`,
    `python scripts/verify/verify_dataconfigs.py` (that these files are here and explained),

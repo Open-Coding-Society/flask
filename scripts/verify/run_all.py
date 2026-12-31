@@ -25,7 +25,8 @@ def checks(words):
 def run(path):
     started = time.time()
     try:
-        done = subprocess.run([sys.executable, path], cwd=REPO, capture_output=True, text=True, timeout=TIMEOUT)
+        # with no kit, whatever this machine's .env says: verify_kit_roles.py tries each kit itself
+        done = subprocess.run([sys.executable, path], cwd=REPO, env={**os.environ, "KIT": ""}, capture_output=True, text=True, timeout=TIMEOUT)
         code, output = done.returncode, (done.stdout + done.stderr)
     except subprocess.TimeoutExpired:
         code, output = 1, "timed out after %d seconds" % TIMEOUT

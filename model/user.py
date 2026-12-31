@@ -445,7 +445,7 @@ class User(db.Model, UserMixin):
         if self.is_admin() and not actor.is_admin():
             return 403, "Only an Admin can deactivate an Admin"
         if self.is_last_active_essential():
-            return 409, f"At least one active {self.role} account must remain"
+            return 409, f"At least one active {account_types.shown_name(self.role)} account must remain"
         return None
 
     def role_editable_by(self, actor):
@@ -466,7 +466,7 @@ class User(db.Model, UserMixin):
         if not self.role_editable_by(actor) or new_role not in actor.grantable_roles():
             return 403, "Only an Admin can change an Admin's role or make someone an Admin"
         if new_role != self.role and self.is_last_active_essential():
-            return 409, f"At least one active {self.role} account must remain"
+            return 409, f"At least one active {account_types.shown_name(self.role)} account must remain"
         return None
 
     def deletion_blocker(self, actor):
@@ -476,7 +476,7 @@ class User(db.Model, UserMixin):
         if self.id == actor.id:
             return 403, "You cannot delete your own account; another Admin must do it"
         if self.is_last_active_essential():
-            return 409, f"At least one active {self.role} account must remain"
+            return 409, f"At least one active {account_types.shown_name(self.role)} account must remain"
         return None
 
     @property
@@ -946,10 +946,15 @@ def initUsers():
         u1 = User(name=app.config['ADMIN_USER'], uid=app.config['ADMIN_UID'], password=app.config['ADMIN_PASSWORD'], pfp=app.config['ADMIN_PFP'], role=account_types.admin_role())
         u2 = User(name=app.config['USER_NAME'], uid=app.config['USER_UID'], password=app.config['USER_PASSWORD'], pfp=app.config['USER_PFP'])
         u3 = User(name=app.config['TEACHER_USER'], uid=app.config['TEACHER_UID'], pfp=app.config['TEACHER_PFP'], password=app.config['TEACHER_PASSWORD'], role='Teacher')
-        u4 = User(name=app.config['MY_NAME'], uid=app.config['MY_UID'], pfp=app.config['MY_PFP'], password=app.config['MY_PASSWORD'], role=app.config['MY_ROLE'])
+        u4 = User(name=app.config['MY_NAME'], uid=app.config['MY_UID'], pfp=app.config['MY_PFP'], password=app.config['MY_PASSWORD'], role=app.config['MY_ROLE']) if app.config['MY_UID'] else None
 
-        users = [u1, u2, u3, u4]
-        
+        users = []
+        for user in filter(None, (u1, u2, u3, u4)):
+            if account_types.in_kit(user.role):
+                users.append(user)
+            else:  # a Website has no member, for example
+                print(f"Not created, this kit has no {user.role}: {user.uid}")
+
         for user in users:
             user.active = True
             user.last_verified = datetime.utcnow()
@@ -975,8 +980,6 @@ def initUsers():
                 db.session.remove()
                 print(f"Records exist, duplicate email, or error: {section.name}")
             
-        u1.add_section(s1)
-        u1.add_section(s2)
-        u2.add_section(s2)
-        u2.add_section(s3)
-        u3.add_section(s4)
+        for user, section in ((u1, s1), (u1, s2), (u2, s2), (u2, s3), (u3, s4)):
+            if user in users:
+                user.add_section(section)

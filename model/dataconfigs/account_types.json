@@ -57,5 +57,41 @@
         "DELETE /api/microblog/reaction"
       ]
     }
+  },
+  "role_definitions": {
+    "admin": { "role": "Admin" },
+    "staff": { "role": "Teacher" },
+    "member": { "role": "User" },
+    "collaborator": { "role": "Mentor" },
+    "guest": { "role": "Guest" }
+  },
+  "kits": {
+    "website": {
+      "roles": {
+        "Admin": "admin",
+        "Owner": "staff",
+        "Guest": "guest"
+      }
+    },
+    "business": {
+      "roles": {
+        "Admin": "admin",
+        "Manager": "staff",
+        "User": "member",
+        "Advisor": "collaborator",
+        "Guest": "guest"
+      }
+    },
+    "education": {
+      "roles": {
+        "Admin": "admin",
+        "Teacher": "staff",
+        "Student": "member",
+        "Mentor": "collaborator",
+        "Guest": "guest"
+      },
+      "asks_school": true,
+      "google_sign_in": true
+    }
   }
 }
