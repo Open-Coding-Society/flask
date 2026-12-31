@@ -14,9 +14,9 @@ On the server, from the Flask folder:
   docker compose exec web python scripts/remove_user.py MathMemer
   docker compose exec web python scripts/remove_user.py MathMemer --apply
 
-What is removed with the user, without asking: their microblog posts, their tries at a lesson's activities, and the rows that only link them to
-something (their sections, personas, classrooms they are a student in, presence rooms they are in, events they
-signed up for). An account that owns an event stops the removal, like any other table that holds their rows.
+What is removed with the user, without asking: their microblog posts, their tries at a lesson's activities, and
+the rows that only link them to something (their sections, personas, classrooms they are a student in, presence
+rooms they are in, events they signed up for). An account that owns an event stops the removal, like any other table that holds their rows.
 
 It refuses (STOP, nothing changed for that user) when:
   - no user has that uid,

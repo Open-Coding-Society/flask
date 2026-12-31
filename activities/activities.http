@@ -43,7 +43,7 @@ Accept: application/json
   "played_at": "2026-12-30T18:00:00Z"
 }
 
-### 4. Your results for the lesson (expect 200, one activity)
+### 4. Your results for the lesson (expect 200, with identify_components in the list)
 GET {{baseUrl}}/api/activities/results?lesson_id={{lesson}}
 Accept: application/json
 

@@ -445,7 +445,8 @@ in `PROVIDERS`. A result comes from the student's own computer, so it shows that
 
 **Deploying it.** It adds one table, `activity_sessions`, and changes none, so after the deploy
 `python scripts/db_upgrade.py --check` says "In place" and `python scripts/db_upgrade.py` creates it (with `--backup-file`
-on production, see below). Until then these routes and `/api/export/all` answer 500, and everything else works.
+on production, see below). Until then these routes, `/api/export/all` and `scripts/db_migrate-prod2sqlite.py` fail, and
+everything else works.
 
 ### Feedback Operations
 | Method | Endpoint | Description |
