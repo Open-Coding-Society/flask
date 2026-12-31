@@ -54,12 +54,13 @@ IMPORT_ENDPOINTS = {
     'skill_snapshots':        '/api/export/import/skill_snapshots',
     'presence':               '/api/export/import/presence',  # one bundle, see model/presence_backup.py
     'events':                 '/api/export/import/events',    # one bundle, see model/event_backup.py
+    'activity_sessions':      '/api/export/import/activity_sessions',
 }
 
 # Data types large enough to need batched uploads
 LARGE_DATA_TYPES = {
     'users', 'microblogs', 'posts', 'user_personas', 'personas',
-    'leaderboard', 'elementary_leaderboard', 'skill_snapshots',
+    'leaderboard', 'elementary_leaderboard', 'skill_snapshots', 'activity_sessions',
 }
 BATCH_SIZE = 50
 
@@ -187,6 +188,10 @@ def read_local_data_from_db():
             from model.event_backup import export_events
             all_data['events'] = export_events()
             print(f"    Found event data: " + ", ".join(f"{len(v)} {k}" for k, v in all_data['events'].items()))
+
+            from activities.backup import export_activity_sessions
+            all_data['activity_sessions'] = export_activity_sessions()
+            print(f"    Found {len(all_data['activity_sessions'])} activity sessions")
 
             return all_data, None
 

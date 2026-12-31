@@ -1,0 +1,52 @@
+# Activities walkthrough: one try at a level of the VR game, and the results a lesson page reads.
+# Select the REST Client environment, then send each numbered request top to bottom,
+# checking the expected status in its heading. The uid and password are prompts; never
+# write them into this file. Creates one real try for the account you sign in with.
+@lesson = /csp/unit-4/build-a-pc
+
+### 1. Authenticate (expect 200)
+# @name login
+# @prompt uid Enter your user ID
+# @prompt password Enter your password
+POST {{baseUrl}}/api/authenticate
+Content-Type: application/json
+
+{
+  "uid": "{{uid}}",
+  "password": "{{password}}"
+}
+
+### 2. Start a try (expect 201; 200 and the same try when it is sent again)
+# @name start
+POST {{baseUrl}}/api/activities/sessions
+Content-Type: application/json
+Accept: application/json
+
+{
+  "provider": "vr",
+  "lesson_id": "{{lesson}}",
+  "activity_id": "build_computer.identify_components",
+  "client_id": "http-file-try-1",
+  "device": "desktop"
+}
+
+### 3. Finish it (expect 200; sending it again changes nothing)
+POST {{baseUrl}}/api/activities/sessions/{{start.response.body.$.session_id}}/complete
+Content-Type: application/json
+Accept: application/json
+
+{
+  "score": 90,
+  "duration_s": 340,
+  "mistakes": 1,
+  "hints": 0,
+  "played_at": "2026-12-30T18:00:00Z"
+}
+
+### 4. Your results for the lesson (expect 200, with identify_components in the list)
+GET {{baseUrl}}/api/activities/results?lesson_id={{lesson}}
+Accept: application/json
+
+### 5. No lesson_id (expect 400)
+GET {{baseUrl}}/api/activities/results
+Accept: application/json

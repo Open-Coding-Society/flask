@@ -429,6 +429,25 @@ the `location /api/event/files` block into the Flask site's nginx file, then `ng
 (without it nginx refuses any upload over about 0.75 MB), and rebuild the image so Flask 3.1 is
 installed. The S3 lines in `.env` are optional.
 
+### Activity Operations
+What a student did in an activity of an OCS lesson, such as a level of the VR game (`activities/`). The lesson page owns
+the questions, the submission and the grade; an activity only reports. These routes read and write only the caller's own
+tries, and a guest account is refused. [activities/activities.http](activities/activities.http) walks through them.
+
+| Method | Endpoint | Who | Description |
+|--------|----------|-----|-------------|
+| POST | `/api/activities/sessions` | signed in | Start a try (`{provider, lesson_id, activity_id, client_id, device}`). The same `client_id` again finds the same try |
+| POST | `/api/activities/sessions/<id>/complete` | signed in | Finish it once (`{score, duration_s, mistakes, hints, played_at}`). Sending it again changes nothing |
+| GET | `/api/activities/results?lesson_id=X` | signed in | The caller's finished activities for one lesson, with the best try of each |
+
+`lesson_id` is the lesson page's permalink. For another kind of activity, add a file to `activities/providers/` and name it
+in `PROVIDERS`. A result comes from the student's own computer, so it shows that they did the activity; it is not a grade.
+
+**Deploying it.** It adds one table, `activity_sessions`, and changes none, so after the deploy
+`python scripts/db_upgrade.py --check` says "In place" and `python scripts/db_upgrade.py` creates it (with `--backup-file`
+on production, see below). Until then these routes, `/api/export/all` and `scripts/db_migrate-prod2sqlite.py` fail, and
+everything else works.
+
 ### Feedback Operations
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -602,7 +621,7 @@ paths, so the rarely used rebuild is tested every time the common one is.
 
 `sections`, `users`, `topics`, `microblogs`, `posts`, `classrooms`, `feedback`, `study`,
 `personas`, `user_personas`, `leaderboard`, `elementary_leaderboard`, `skill_snapshots`,
-plus the `user_sections` and `classroom_students` association rows.
+`activity_sessions`, plus the `user_sections` and `classroom_students` association rows.
 
 The presence system's tables travel together as one `presence` bundle
 (`/api/export/presence`, `/api/export/import/presence`, built in

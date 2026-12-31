@@ -26,6 +26,8 @@ from model.rfid_tag import RfidTag
 from model.presence_backup import export_presence, import_presence
 from model.event import Event, EventFile, EventParticipant
 from model.event_backup import export_events, import_events
+from activities.models import ActivitySession
+from activities.backup import export_activity_sessions, import_activity_sessions
 from api.request_body import json_object
 
 data_export_import_api = Blueprint('data_export_import_api', __name__, url_prefix='/api/export')
@@ -79,6 +81,7 @@ MIGRATED_MODELS = {
     'events':                      Event,
     'event_participants':          EventParticipant,
     'event_files':                 EventFile,
+    'activity_sessions':           ActivitySession,
 }
 
 
@@ -155,6 +158,7 @@ class ExportAllData(Resource):
                 'skill_snapshots': self._export_skill_snapshots(),
                 'presence': export_presence(),
                 'events': export_events(),
+                'activity_sessions': export_activity_sessions(),
             }
 
             # Add metadata
@@ -403,6 +407,10 @@ class ImportAllData(Resource):
             # 14. Event Service: events, participants, files (depend on users)
             if 'events' in data:
                 results['events'] = import_events(data['events'])
+
+            # 15. Tries at a lesson's activities (depend on users)
+            if 'activity_sessions' in data:
+                results['activity_sessions'] = import_activity_sessions(data['activity_sessions'])
 
             return jsonify({
                 'message': 'Import completed',
@@ -1467,6 +1475,26 @@ class ImportEvents(Resource):
         return jsonify({'events': summary, 'message': 'Events import complete'})
 
 
+class ExportActivitySessions(Resource):
+    """Export the tries at a lesson's activities (activities/backup.py)."""
+    @token_required()
+    def get(self):
+        if g.current_user.role != account_types.admin_role():
+            return {'message': 'Admin privileges required'}, 403
+        return jsonify({'activity_sessions': export_activity_sessions()})
+
+
+class ImportActivitySessions(Resource):
+    """Import tries. Matches people by uid and tries by client_id; skips rows that already exist."""
+    @token_required()
+    def post(self):
+        if g.current_user.role != account_types.admin_role():
+            return {'message': 'Admin privileges required'}, 403
+        data = json_object()
+        result = import_activity_sessions(data.get('activity_sessions') or [])
+        return jsonify({'activity_sessions': result, 'message': 'Activity sessions import complete'})
+
+
 api.add_resource(ExportAllData, '/all')
 api.add_resource(ImportAllData, '/import')
 api.add_resource(ExportCounts, '/counts')
@@ -1487,6 +1515,7 @@ api.add_resource(ExportElementaryLeaderboard, '/elementary_leaderboard')
 api.add_resource(ExportSkillSnapshots, '/skill_snapshots')
 api.add_resource(ExportPresence, '/presence')
 api.add_resource(ExportEvents, '/events')
+api.add_resource(ExportActivitySessions, '/activity_sessions')
 
 # Chunked import endpoints (POST to same paths as export)
 api.add_resource(ImportSections, '/import/sections')
@@ -1504,3 +1533,4 @@ api.add_resource(ImportElementaryLeaderboard, '/import/elementary_leaderboard')
 api.add_resource(ImportSkillSnapshots, '/import/skill_snapshots')
 api.add_resource(ImportPresence, '/import/presence')
 api.add_resource(ImportEvents, '/import/events')
+api.add_resource(ImportActivitySessions, '/import/activity_sessions')
