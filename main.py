@@ -56,6 +56,7 @@ from api.analytics import get_date_range
 from api.study import study_api
 from api.signup_options import signup_options_api
 from api.feedback_api import feedback_api
+from activities.api import activities_api
 from model.study import Study, initStudies
 from model.classroom import Classroom
 from model.skill_snapshot import SkillSnapshot
@@ -109,6 +110,7 @@ app.register_blueprint(rfid_api)  # Register the RFID attendance API
 app.register_blueprint(presence_api)  # Register the generic presence event API
 app.register_blueprint(event_api)  # Events: the Event Service (api/event.py)
 app.register_blueprint(jarvis_api)  # Jarvis: events and state reported by the Mac Mini monitor
+app.register_blueprint(activities_api)  # Activities of a lesson, such as the VR game (activities/api.py)
 # app.register_blueprint(announcement_api) ##temporary revert
 
 # Jokes file initialization
