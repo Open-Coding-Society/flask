@@ -481,6 +481,18 @@ The key files and directories in this project are in these online articles.
 
 ### Implementation Summary
 
+#### Dec 2026
+
+> Our focus for the 2026-2027 school year is supporting nonprofits and incubator businesses.
+
+- **OCS-in-a-Kit:** Organizations can [configure roles, permissions and event rules](model/dataconfigs/README.md) without changing Python. For example, the Business kit calls a collaborator an Advisor and the Education kit calls the same role a Mentor.
+- **[Events](#event-operations):** Staff can publish events to a public calendar. Organizers can manage RSVPs and waitlists, display a rotating check-in code and download CSV rosters.
+- **[Activities](#activity-operations):** Students can track attempts and see their best result for each lesson activity, such as a VR game level. The lesson still handles grading.
+- **Presence and RFID:** Students can register cards and enroll in periods. Staff can review room attendance reports.
+- **[Manual HTTP testing](#http-requests-in-vs-code):** The VS Code REST Client walkthroughs for [events](api/event.http) and [activities](activities/activities.http) show which requests to send and which responses to expect. Developers can select a local or deployed server.
+- **Automated checks:** `python scripts/verify/run_all.py` runs the `verify_*.py` suite, including checks for events, activities and database upgrades.
+- **[Database scripts](#database-management-workflow-with-scripts):** `python scripts/db_upgrade.py --check` reports whether the schema is current, can be upgraded in place or needs a rebuild. In-place upgrades add tables and columns without dropping existing data. Migration and restore scripts compare row counts to catch incomplete transfers.
+
 #### Oct 2025
 
 > Updates for 2025-2026 school year.  Focus on documentation and API functionality.
