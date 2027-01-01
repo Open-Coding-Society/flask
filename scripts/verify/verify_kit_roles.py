@@ -17,7 +17,7 @@ os.environ.setdefault("SECRET_KEY", "verify-kit-roles")
 
 REAL_DB = os.path.join(REPO, "instance", "volumes", "user_management.db")
 # the settings that name the starting accounts: emptied, so a developer's .env does not change what is checked
-SEED_SETTINGS = [f"{who}_{what}" for who in ("ADMIN", "TEACHER", "USER", "MENTOR", "MY") for what in ("USER", "NAME", "UID", "PASSWORD", "ROLE")]
+SEED_SETTINGS = [f"{who}_{what}" for who in ("ADMIN", "TEACHER", "USER", "MENTOR", "MY") for what in ("USER", "NAME", "UID", "PASSWORD", "ROLE", "PFP")]
 STUDENT_EMAIL = "someone@stu.powayusd.com"
 
 ROLES = {"admin": "Admin", "staff": "Teacher", "member": "User", "collaborator": "Mentor", "guest": "Guest"}
@@ -34,10 +34,10 @@ EXPECTED = {
                 "starting": {"admin": ("Admin", "Admin Name"), "owner": ("Teacher", "Owner Name")}},
     "business": {"labels": ["I am a User", "I am an Advisor", "I am a Guest"], "school_and_google": [], "staff": "Manager", "ask": "Ask a manager",
                  "starting": {"admin": ("Admin", "Admin Name"), "manager": ("Teacher", "Manager Name"), "user": ("User", "User Name"),
-                              "advisor": ("Mentor", "Advisor Name")}},
+                              "ada": ("Mentor", "Ada Lovelace")}},
     "education": {"labels": ["I am a Student", "I am a Mentor", "I am a Guest"], "school_and_google": ["student"], "staff": "Teacher", "ask": "Ask a teacher",
                   "starting": {"admin": ("Admin", "Admin Name"), "teacher": ("Teacher", "Teacher Name"), "student": ("User", "Student Name"),
-                               "mentor": ("Mentor", "Mentor Name")}},
+                               "ada": ("Mentor", "Ada Lovelace")}},
 }
 _failures = []
 
@@ -213,18 +213,22 @@ def main():
     # ---- the settings of the starting collaborator
     own = "Aa1!" + secrets.token_urlsafe(16)
     for label, name, settings, wanted in [
-        ("MENTOR_UID and MENTOR_USER name a kit's collaborator", "business", {"MENTOR_UID": "ada", "MENTOR_USER": "Ada Lovelace"}, [["ada", "Ada Lovelace"]]),
-        ("a server with no kit has a Mentor when MENTOR_UID names one", "", {"MENTOR_UID": "ada"}, [["ada", "Mentor Name"]]),
+        ("MENTOR_UID and MENTOR_USER name a kit's collaborator", "business", {"MENTOR_UID": "jane", "MENTOR_USER": "Jane Doe"}, [["jane", "Jane Doe", "default.png"]]),
+        ("one named by MENTOR_UID alone is not called Ada", "business", {"MENTOR_UID": "jane"}, [["jane", "Advisor Name", "default.png"]]),
+        ("nor is one named by MENTOR_USER alone", "education", {"MENTOR_USER": "Jane Doe"}, [["mentor", "Jane Doe", "default.png"]]),
+        ("a server with no kit has a Mentor when MENTOR_UID names one", "", {"MENTOR_UID": "ada"}, [["ada", "Mentor Name", "default.png"]]),
         ("a kit without the role has none, even when MENTOR_UID names one", "website", {"MENTOR_UID": "ada"}, []),
-        ("MENTOR_PASSWORD is enough without a DEFAULT_PASSWORD", "education", {"DEFAULT_PASSWORD": "", "MENTOR_PASSWORD": own}, [["mentor", "Mentor Name"]]),
+        ("MENTOR_PASSWORD is enough without a DEFAULT_PASSWORD", "education", {"DEFAULT_PASSWORD": "", "MENTOR_PASSWORD": own}, [["ada", "Ada Lovelace", "ada.png"]]),
         ("a kit that sets neither password has none", "business", {"DEFAULT_PASSWORD": ""}, []),
         ("nor in production", "business", {"DEFAULT_PASSWORD": "", "IS_PRODUCTION": "true"}, []),
     ]:
         done = subprocess.run([sys.executable, os.path.abspath(__file__), "--collaborators"], cwd=REPO, env=environment(name, **settings), capture_output=True, text=True)
         answer = done.stdout.splitlines()[-1] if done.returncode == 0 else done.stderr[-600:]
-        check(label, answer == json.dumps({"made": wanted, "scripts": [uid for uid, _name in wanted]}), answer)
+        check(label, answer == json.dumps({"made": wanted, "scripts": [uid for uid, _name, _picture in wanted]}), answer)
         if not wanted and name == "business":
             check("and it says which setting to add", "MENTOR_PASSWORD or DEFAULT_PASSWORD" in done.stdout, done.stdout[-400:])
+
+    check("Ada's picture comes with the repo", os.path.isfile(os.path.join(REPO, "instance", "uploads", "ada", "ada.png")))
 
     # ---- each kit, and no kit, on its own server
     for name in EXPECTED:
@@ -245,7 +249,7 @@ def print_collaborators():
     sys.path.insert(0, os.path.join(REPO, "scripts"))
     import db_utils
     others = {uid for uid, u in starting.items() if u.role != "Mentor"}
-    print(json.dumps({"made": [[uid, u.name] for uid, u in starting.items() if u.role == "Mentor"],
+    print(json.dumps({"made": [[uid, u.name, u.pfp] for uid, u in starting.items() if u.role == "Mentor"],
                       "scripts": [uid for uid in db_utils.DEFAULT_DATA["users"] if uid not in others]}))
 
 

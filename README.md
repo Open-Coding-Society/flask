@@ -109,12 +109,12 @@ pip install -r requirements.txt
   USER_UID='hop'
   USER_PASSWORD='123Grace!'
   USER_PFP='hop.png'
-  # Optional: the Mentor a kit starts with (an Advisor on Business). It needs this password or DEFAULT_PASSWORD.
-  # Without KIT, one is made only if MENTOR_UID is set.
+  # Mentor user defaults. Business (as an Advisor) and Education start with Ada even without these lines, when this password
+  # or DEFAULT_PASSWORD is set. Without KIT, she is made only if MENTOR_UID is set.
   # MENTOR_USER='Ada Lovelace'
   # MENTOR_UID='ada'
   # MENTOR_PASSWORD='123Lovelace!'
-  # MENTOR_PFP='default.png'
+  # MENTOR_PFP='ada.png'
   # Convience user defaults
   MY_NAME='John Mortensen'
   MY_UID='jm1021'
