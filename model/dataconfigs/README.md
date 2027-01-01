@@ -83,6 +83,9 @@ applies**, and the server works as it does for Open Coding Society. With it:
   so a school puts its own there.
 - The starting accounts are named after the kit's roles (`manager`, `student`), and only for the roles it has. The
   `ADMIN_`, `TEACHER_` and `USER_` settings still win. The "convenience" account is made only when `MY_UID` is set.
+- Business also starts with an `advisor` and Education with a `mentor` (the `MENTOR_` settings name it), made only
+  when `MENTOR_PASSWORD` or `DEFAULT_PASSWORD` is set. Like any Mentor, it is verified for 365 days, then staff verify it
+  again. A server with no `KIT` has one only when `MENTOR_UID` is set.
 - The user table shows the kit's names. The API still sends and takes the stored role.
 - Restoring a backup keeps every account as it was, also one whose role the kit does not have.
 
@@ -263,7 +266,7 @@ never ends up with nothing to choose.
    `python scripts/verify/verify_rate_limit.py` (the visitor rate limit),
    `python scripts/verify/verify_feedback_access.py` (who may read feedback),
    `python scripts/verify/verify_access.py` (that enforcing `permissions.json` changes no answer). Set
-   `DEFAULT_PASSWORD`, `ADMIN_PASSWORD`, `TEACHER_PASSWORD`, `USER_PASSWORD` and `MY_PASSWORD` to
+   `DEFAULT_PASSWORD`, `ADMIN_PASSWORD`, `TEACHER_PASSWORD`, `USER_PASSWORD`, `MENTOR_PASSWORD` and `MY_PASSWORD` to
    passwords that follow the password rule if your `.env` has weak ones.
 
 ## What does not belong here

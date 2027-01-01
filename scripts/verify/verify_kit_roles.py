@@ -17,7 +17,7 @@ os.environ.setdefault("SECRET_KEY", "verify-kit-roles")
 
 REAL_DB = os.path.join(REPO, "instance", "volumes", "user_management.db")
 # the settings that name the starting accounts: emptied, so a developer's .env does not change what is checked
-SEED_SETTINGS = [f"{who}_{what}" for who in ("ADMIN", "TEACHER", "USER", "MY") for what in ("USER", "NAME", "UID", "PASSWORD", "ROLE")]
+SEED_SETTINGS = [f"{who}_{what}" for who in ("ADMIN", "TEACHER", "USER", "MENTOR", "MY") for what in ("USER", "NAME", "UID", "PASSWORD", "ROLE")]
 STUDENT_EMAIL = "someone@stu.powayusd.com"
 
 ROLES = {"admin": "Admin", "staff": "Teacher", "member": "User", "collaborator": "Mentor", "guest": "Guest"}
@@ -33,9 +33,11 @@ EXPECTED = {
     "website": {"labels": ["I am a Guest"], "school_and_google": [], "staff": "Owner", "ask": "Ask an owner",
                 "starting": {"admin": ("Admin", "Admin Name"), "owner": ("Teacher", "Owner Name")}},
     "business": {"labels": ["I am a User", "I am an Advisor", "I am a Guest"], "school_and_google": [], "staff": "Manager", "ask": "Ask a manager",
-                 "starting": {"admin": ("Admin", "Admin Name"), "manager": ("Teacher", "Manager Name"), "user": ("User", "User Name")}},
+                 "starting": {"admin": ("Admin", "Admin Name"), "manager": ("Teacher", "Manager Name"), "user": ("User", "User Name"),
+                              "advisor": ("Mentor", "Advisor Name")}},
     "education": {"labels": ["I am a Student", "I am a Mentor", "I am a Guest"], "school_and_google": ["student"], "staff": "Teacher", "ask": "Ask a teacher",
-                  "starting": {"admin": ("Admin", "Admin Name"), "teacher": ("Teacher", "Teacher Name"), "student": ("User", "Student Name")}},
+                  "starting": {"admin": ("Admin", "Admin Name"), "teacher": ("Teacher", "Teacher Name"), "student": ("User", "Student Name"),
+                               "mentor": ("Mentor", "Mentor Name")}},
 }
 _failures = []
 
@@ -60,22 +62,30 @@ class AnyGitHubAccount:
         return {}, 200
 
 
+def new_server(folder):
+    """The real app on an empty database in folder, and the accounts it starts with."""
+    import __init__ as pkg
+    from sqlalchemy import create_engine
+    with pkg.app.app_context():
+        pkg.db.engines[None] = create_engine(f"sqlite:///{os.path.join(folder, 'new.db')}")
+    import main  # noqa: F401  registers every model and blueprint
+    from model.user import User, initUsers
+    initUsers()
+    with pkg.app.app_context():
+        return pkg.app, {u.uid: u for u in User.query.all()}
+
+
 def try_kit(kit):
     """Every check of one kit, in the process that was started with KIT set to it."""
     says = lambda label: f"{kit or 'no kit'}: {label}"
     expected = EXPECTED[kit]
     members = kit != "website"  # a Website has no member or collaborator
 
-    import __init__ as pkg
-    from sqlalchemy import create_engine
-    app, db = pkg.app, pkg.db
     folder = tempfile.mkdtemp(prefix="kitroles-")
-    with app.app_context():
-        db.engines[None] = create_engine(f"sqlite:///{os.path.join(folder, 'new.db')}")
-    import main  # noqa: F401  registers every model and blueprint
+    app, starting = new_server(folder)
     from model import account_types, guest_window
     from model.persona import initPersonas, initPersonaUsers
-    from model.user import User, initUsers
+    from model.user import User
     app.config["TESTING"] = True
     app.config["GUEST_WINDOW_FILE"] = os.path.join(folder, "guest_window.json")
 
@@ -90,10 +100,10 @@ def try_kit(kit):
             return c.post("/api/user", json={"name": uid, "uid": uid, "password": app.config["DEFAULT_PASSWORD"], "email": f"{uid}@example.com", **body})
 
     # ---- the starting accounts
-    initUsers()
-    with app.app_context():
-        made = {u.uid: (u.role, u.name) for u in User.query.all()}
+    made = {uid: (u.role, u.name) for uid, u in starting.items()}
     check(says("the starting accounts are the kit's"), made == expected["starting"], str(made))
+    check(says("every starting account can be used at once"), all(u.active and not u.verification_due for u in starting.values()),
+          str({uid: u.verification_state for uid, u in starting.items()}))
     sys.path.insert(0, os.path.join(REPO, "scripts"))
     import db_utils  # what a copy of production leaves out, because initUsers makes it here
     check(says("the database scripts know the same starting accounts"), set(db_utils.DEFAULT_DATA["users"]) == set(made), str(db_utils.DEFAULT_DATA["users"]))
@@ -200,6 +210,22 @@ def main():
     check("startup refuses a KIT that is not one of the kits, and lists them", done.returncode != 0 and "busness" in done.stderr and "website, business, education" in done.stderr, done.stderr[-200:])
     check("KIT is read without minding capitals or spaces", start(" Business ").stdout.strip() == "Manager", start(" Business ").stderr[-200:])
 
+    # ---- the settings of the starting collaborator
+    own = "Aa1!" + secrets.token_urlsafe(16)
+    for label, name, settings, wanted in [
+        ("MENTOR_UID and MENTOR_USER name a kit's collaborator", "business", {"MENTOR_UID": "ada", "MENTOR_USER": "Ada Lovelace"}, [["ada", "Ada Lovelace"]]),
+        ("a server with no kit has a Mentor when MENTOR_UID names one", "", {"MENTOR_UID": "ada"}, [["ada", "Mentor Name"]]),
+        ("a kit without the role has none, even when MENTOR_UID names one", "website", {"MENTOR_UID": "ada"}, []),
+        ("MENTOR_PASSWORD is enough without a DEFAULT_PASSWORD", "education", {"DEFAULT_PASSWORD": "", "MENTOR_PASSWORD": own}, [["mentor", "Mentor Name"]]),
+        ("a kit that sets neither password has none", "business", {"DEFAULT_PASSWORD": ""}, []),
+        ("nor in production", "business", {"DEFAULT_PASSWORD": "", "IS_PRODUCTION": "true"}, []),
+    ]:
+        done = subprocess.run([sys.executable, os.path.abspath(__file__), "--collaborators"], cwd=REPO, env=environment(name, **settings), capture_output=True, text=True)
+        answer = done.stdout.splitlines()[-1] if done.returncode == 0 else done.stderr[-600:]
+        check(label, answer == json.dumps({"made": wanted, "scripts": [uid for uid, _name in wanted]}), answer)
+        if not wanted and name == "business":
+            check("and it says which setting to add", "MENTOR_PASSWORD or DEFAULT_PASSWORD" in done.stdout, done.stdout[-400:])
+
     # ---- each kit, and no kit, on its own server
     for name in EXPECTED:
         done = subprocess.run([sys.executable, os.path.abspath(__file__), "--kit", name], cwd=REPO, env=environment(name), capture_output=True, text=True)
@@ -213,7 +239,20 @@ def main():
     sys.exit(1 if _failures else 0)
 
 
+def print_collaborators():
+    """The Mentors this server starts with, and the ones scripts/db_utils.py expects, for main() to read."""
+    _app, starting = new_server(tempfile.mkdtemp(prefix="kitroles-"))
+    sys.path.insert(0, os.path.join(REPO, "scripts"))
+    import db_utils
+    others = {uid for uid, u in starting.items() if u.role != "Mentor"}
+    print(json.dumps({"made": [[uid, u.name] for uid, u in starting.items() if u.role == "Mentor"],
+                      "scripts": [uid for uid in db_utils.DEFAULT_DATA["users"] if uid not in others]}))
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--collaborators"]:
+        print_collaborators()
+        sys.exit(0)
     if sys.argv[1:2] == ["--kit"]:
         try_kit(sys.argv[2])
         print("DONE")

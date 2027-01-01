@@ -57,6 +57,7 @@ def main():
     check("None fails the rule", not meets_password_rule(None))
     for name in ("ADMIN_PASSWORD", "TEACHER_PASSWORD", "USER_PASSWORD", "DEFAULT_PASSWORD", "MY_PASSWORD"):
         check(f"{name} in the app config follows the rule", meets_password_rule(app.config[name]))
+    check("MENTOR_PASSWORD follows the rule, when there is one", not app.config["MENTOR_PASSWORD"] or meets_password_rule(app.config["MENTOR_PASSWORD"]))
 
     with app.app_context():
         db.create_all()

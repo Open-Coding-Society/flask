@@ -947,9 +947,10 @@ def initUsers():
         u2 = User(name=app.config['USER_NAME'], uid=app.config['USER_UID'], password=app.config['USER_PASSWORD'], pfp=app.config['USER_PFP'])
         u3 = User(name=app.config['TEACHER_USER'], uid=app.config['TEACHER_UID'], pfp=app.config['TEACHER_PFP'], password=app.config['TEACHER_PASSWORD'], role='Teacher')
         u4 = User(name=app.config['MY_NAME'], uid=app.config['MY_UID'], pfp=app.config['MY_PFP'], password=app.config['MY_PASSWORD'], role=app.config['MY_ROLE']) if app.config['MY_UID'] else None
+        u5 = User(name=app.config['MENTOR_USER'], uid=app.config['MENTOR_UID'], pfp=app.config['MENTOR_PFP'], password=app.config['MENTOR_PASSWORD'], role='Mentor') if app.config['MENTOR_UID'] else None
 
         users = []
-        for user in filter(None, (u1, u2, u3, u4)):
+        for user in filter(None, (u1, u2, u3, u4, u5)):
             if account_types.in_kit(user.role):
                 users.append(user)
             else:  # a Website has no member, for example
