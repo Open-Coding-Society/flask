@@ -69,14 +69,19 @@ app.config['TEACHER_USER'] = os.environ.get('TEACHER_USER') or f'{_staff} Name'
 app.config['TEACHER_UID'] = os.environ.get('TEACHER_UID') or _staff.lower()
 app.config['TEACHER_PASSWORD'] = os.environ.get('TEACHER_PASSWORD') or os.environ.get('DEFAULT_PASSWORD') or '123Qwerty!'
 app.config['TEACHER_PFP'] = os.environ.get('TEACHER_PFP') or 'default.png'
-# Mentor Defaults. A kit that has the role starts with one (Business calls it an Advisor); any other server only when
-# MENTOR_UID is set. There is no password for it here: without one in the environment the account is not made
+# Mentor Defaults. A kit that has the role starts with Ada Lovelace (Business calls her an Advisor), unless MENTOR_USER or
+# MENTOR_UID names somebody else; any other server has one only when MENTOR_UID is set. There is no password for it here:
+# without one in the environment the account is not made
 _mentor = account_types.shown_name('Mentor')
 _kit_has_mentor = account_types.is_kit() and account_types.in_kit('Mentor')
-app.config['MENTOR_USER'] = os.environ.get('MENTOR_USER') or f'{_mentor} Name'
-app.config['MENTOR_UID'] = os.environ.get('MENTOR_UID') or (_mentor.lower() if _kit_has_mentor else '')
+if _kit_has_mentor and not (os.environ.get('MENTOR_USER') or os.environ.get('MENTOR_UID')):
+    _mentor_name, _mentor_uid, _mentor_pfp = 'Ada Lovelace', 'ada', 'ada.png'
+else:
+    _mentor_name, _mentor_uid, _mentor_pfp = f'{_mentor} Name', _mentor.lower() if _kit_has_mentor else '', 'default.png'
+app.config['MENTOR_USER'] = os.environ.get('MENTOR_USER') or _mentor_name
+app.config['MENTOR_UID'] = os.environ.get('MENTOR_UID') or _mentor_uid
 app.config['MENTOR_PASSWORD'] = os.environ.get('MENTOR_PASSWORD') or os.environ.get('DEFAULT_PASSWORD')
-app.config['MENTOR_PFP'] = os.environ.get('MENTOR_PFP') or 'default.png'
+app.config['MENTOR_PFP'] = os.environ.get('MENTOR_PFP') or _mentor_pfp
 if app.config['MENTOR_UID'] and not app.config['MENTOR_PASSWORD']:
     print(f"No starting {_mentor} account: set MENTOR_PASSWORD or DEFAULT_PASSWORD to have one.")
     app.config['MENTOR_UID'] = ''
