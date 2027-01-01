@@ -69,6 +69,17 @@ app.config['TEACHER_USER'] = os.environ.get('TEACHER_USER') or f'{_staff} Name'
 app.config['TEACHER_UID'] = os.environ.get('TEACHER_UID') or _staff.lower()
 app.config['TEACHER_PASSWORD'] = os.environ.get('TEACHER_PASSWORD') or os.environ.get('DEFAULT_PASSWORD') or '123Qwerty!'
 app.config['TEACHER_PFP'] = os.environ.get('TEACHER_PFP') or 'default.png'
+# Mentor Defaults. A kit that has the role starts with one (Business calls it an Advisor); any other server only when
+# MENTOR_UID is set. There is no password for it here: without one in the environment the account is not made
+_mentor = account_types.shown_name('Mentor')
+_kit_has_mentor = account_types.is_kit() and account_types.in_kit('Mentor')
+app.config['MENTOR_USER'] = os.environ.get('MENTOR_USER') or f'{_mentor} Name'
+app.config['MENTOR_UID'] = os.environ.get('MENTOR_UID') or (_mentor.lower() if _kit_has_mentor else '')
+app.config['MENTOR_PASSWORD'] = os.environ.get('MENTOR_PASSWORD') or os.environ.get('DEFAULT_PASSWORD')
+app.config['MENTOR_PFP'] = os.environ.get('MENTOR_PFP') or 'default.png'
+if app.config['MENTOR_UID'] and not app.config['MENTOR_PASSWORD']:
+    print(f"No starting {_mentor} account: set MENTOR_PASSWORD or DEFAULT_PASSWORD to have one.")
+    app.config['MENTOR_UID'] = ''
 # Default User Defaults
 app.config['USER_NAME'] = os.environ.get('USER_NAME') or f'{_member} Name'
 app.config['USER_UID'] = os.environ.get('USER_UID') or _member.lower()

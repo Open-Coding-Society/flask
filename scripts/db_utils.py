@@ -37,6 +37,7 @@ STARTING_ROLES = {
     'ADMIN_UID': account_types.admin_role(),
     'USER_UID': 'User',
     'TEACHER_UID': 'Teacher',
+    'MENTOR_UID': 'Mentor',
     'MY_UID': app.config['MY_ROLE'],
 }
 DEFAULT_DATA = {
