@@ -1,26 +1,41 @@
-# Introduction
+# Open Coding Society Flask
+
+## Introduction
 
 Founded and maintained by John Mortensen, Open Coding Society's Flask project grew from a classroom need: helping students move beyond writing individual programs to building web applications that store data, communicate through APIs, and support real users.
-
-Developed iteratively since 2020, Flask has supported AP Computer Science Principles and Data Structures coursework. What began as a learning environment has evolved into a reusable backend for student projects, with authentication, database persistence, REST APIs, administrative interfaces, and deployment workflows.
-
-The project reflects OCS's approach to computer science education: students learn by building systems, examining how the pieces fit together, and extending working examples into their own applications. Contributions from students and educators have helped the project evolve, including former student Aiden Wu's work on authentication.
 
 This repository serves two purposes: it is a starting point for new projects and a working codebase through which students can explore how web applications are assembled, tested, secured, and deployed.
 
 Use it as a template for your own application, or fork it if you intend to contribute improvements back to Open Coding Society.
 
-## History
+> **2026-2027 focus:** Supporting nonprofits and incubator businesses. [See the December 2026 highlights](#dec-2026).
 
-- Used as starter code for student projects for `AP CSP 1 and 2` and `Data Structures 1` curriculum.
-- Used to teach key principles in learning the Python Flask programming environment.
-- Used as a backend server to service API's in a frontend-to-backend pipeline. Review the `api` folder in the project for endpoints.
-- Contains a minimal frontend, mostly to support Administrative functionality using the `templates` folder and `Jinja2` to define UIs.
-- Contains SQL database code in the `model` folder to introduce concepts of persistent data and storage.  Perisistence folder is `instance/volumes` for generated SQLite3 db.
-- Contains capabilities for deployment and has been used with AWS, Ubuntu, Docker, docker-compose, and Nginx to `deploy a WSGI server`.
-- Contains APIs to support `user authentication and cookies`, a great deal of which was contributed by Aiden Wu a former student in CSP.  
+## Table of Contents
 
-## Flask Portfolio Starter
+1. [Introduction](#introduction)
+2. [Features and Capabilities](#features-and-capabilities)
+3. [Getting Started](#getting-started)
+4. [Project Anatomy](#project-anatomy)
+5. [Testing and Development](#testing-and-development): [HTTP walkthroughs](#http-requests-in-vs-code), [automated checks](#automated-checks)
+6. [API Reference](#api-reference)
+7. [Database Management](#database-management-workflow-with-scripts): [schema upgrades](#schema-upgrades), [rebuilds](#rebuilding-the-database)
+8. [Deployment](#deployment)
+9. [Contributing and Security](#contributing-and-security)
+10. [Learning Resources](#learning-resources)
+11. [Project History](#project-history)
+
+## Features and Capabilities
+
+- **[OCS-in-a-Kit](model/dataconfigs/README.md):** Configure account types, roles and permissions for a website, business or education site.
+- **[User accounts](#user-operations):** Sign up, authenticate and manage accounts.
+- **[Events](#event-operations):** Publish a calendar, manage RSVPs and check in attendees.
+- **[Activities](#activity-operations):** Record attempts and results for lesson activities.
+- **[Presence and RFID](#presence-and-rfid):** Register cards, enroll in periods and report attendance.
+- **[Microblogs](#microblog-operations) and [feedback](#feedback-operations):** Share posts, reply, react and submit feedback.
+
+## Getting Started
+
+### Flask Portfolio Starter
 
 Use this project to create a Flask Server.
 
@@ -28,7 +43,7 @@ Use this project to create a Flask Server.
 - `Use this as template` option is availble if you plan on making your instance of the repository.
 - `Fork` the repository if you plan to contribute though GitHub PRs.
 
-## The conventional way to get started
+### The conventional way to get started
 
 > Quick steps that can be used with MacOS, WSL Ubuntu, or Ubuntu; this uses Python 3.9 or later as a prerequisite.
 
@@ -149,48 +164,25 @@ pip install -r requirements.txt
       - Output window will contain page to launch http://localhost:8587
     - Login using your secrets from env
 
-  - Basic API test
-    - [Jokes](http://localhost:8587/api/jokes/)
-    - Open [hacks/joke.http](hacks/joke.http) and try the two read-only starters.
-      For votes, first sign in using [api/user_auth.http](api/user_auth.http) in
-      the same environment, or log in on Pages to use its JavaScript API Runner.
-      Follow `jokes-api.md` and `jokes-data.md` in the [Flask docs](docs/README.md).
+## Project Anatomy
 
-### Docker instance ownership
+### Files and Directories in this Project
 
-[Compose](docker-compose.yml) mounts the host's `./instance` at `/app/instance`,
-so the files Flask writes live on the host and survive rebuilds. The container
-runs as [appuser](Dockerfile), UID 1000, which is the `ubuntu` user on our
-hosts. **Everything in the host's `instance/` directory should be owned by
-UID 1000.** Rebuilding the image does not change the owner of host files.
+- Used as a backend server to service API's in a frontend-to-backend pipeline. Review the `api` folder in the project for endpoints.
+- Contains a minimal frontend, mostly to support Administrative functionality using the `templates` folder and `Jinja2` to define UIs.
+- Contains SQL database code in the `model` folder to introduce concepts of persistent data and storage.  Perisistence folder is `instance/volumes` for generated SQLite3 db.
+- [model/dataconfigs/](model/dataconfigs/README.md) holds the rules for accounts, permissions and events.
+- [scripts/](scripts/README.md) contains database tools and automated checks.
 
-Before the Dockerfile added `USER appuser`, the container ran as root, so
-anything it created then, such as `data/` and `data/jokes.json`, is root-owned.
-Reads still work, but writes fail: a signed-in joke vote returns 503
-`storage_down` (the log shows `PermissionError` opening `jokes.json` with
-`r+`), and Event Service cannot create `data/events`.
+## Testing and Development
 
-On the host, from the directory that contains `instance`, list anything with
-another owner and give the whole directory to UID 1000:
+### Basic API test
 
-```sh
-find instance ! -uid 1000 -ls
-sudo chown -R 1000:1000 instance
-```
-
-No restart is needed. To check as the web user, find the Flask container
-(`flask_open`, port 8587). These commands use Docker directly, even if Compose
-reports `no configuration file provided: not found`:
-
-```sh
-docker ps --format 'table {{.ID}}\t{{.Image}}\t{{.Ports}}\t{{.Names}}'
-web=WEB_CONTAINER_ID
-docker exec "$web" python -c 'with open("/app/instance/data/jokes.json", "r+"): print("Jokes file is writable")'
-```
-
-The check opens the file without writing a vote. Do not delete `jokes.json`
-(Flask would recreate it at startup and every vote would be lost), make files
-world-writable or run Flask as root.
+- [Jokes](http://localhost:8587/api/jokes/)
+- Open [hacks/joke.http](hacks/joke.http) and try the two read-only starters.
+  For votes, first sign in using [api/user_auth.http](api/user_auth.http) in
+  the same environment, or log in on Pages to use its JavaScript API Runner.
+  Follow `jokes-api.md` and `jokes-data.md` in the [Flask docs](docs/README.md).
 
 ### HTTP requests in VS Code
 
@@ -217,54 +209,9 @@ REST Client does not read Python's `app.config` directly. If you change
 Keep credentials out of these version-controlled settings; use the request
 prompts instead.
 
-#### Presence system sequence
-
-Open [api/presence.http](api/presence.http). It walks through the presence
-system top to bottom: authenticate as an Admin or Teacher, create a room and a
-schedule, register a tag, start a manual period, send taps as a reader would
-(including a duplicate and a bad key), and read the room's status. Reader
-requests prompt for the `RFID_API_KEY`; keep it out of the file. A fresh
-database needs `db.create_all()` (or `./scripts/db_init.py` locally), and
-`seed_schedules()` loads the starter schedule from `model/presence_schedules.json`.
-
-People can register their own card (steps 22-26): a logged-in user opens a
-60-second claim for a room's reader (`POST /api/rfid/claims`), then taps a new
-card there, and the scan links it to them. If two people are registering at the
-same reader at once, nobody gets the card and both try again, so a card is never
-linked to the wrong person. Self-service is one card per person; replacing or
-removing a card stays with Teachers and Admins (`/api/rfid/tags`).
-
-Students enroll themselves in a room and one of its periods (steps 27-45): a
-logged-in user lists rooms with their periods (`GET /api/presence/enroll/rooms`),
-then picks one (`PUT /api/presence/enroll/me` with `{room_id, period_name}`).
-A room's periods are the block names of its schedule, so "Period 1" is one
-period even though it runs at different times on Wednesdays. During a scheduled
-period the room's status lists only the students enrolled in it, plus members
-Teachers and Admins added for every period; a manually started period (a demo)
-lists every member. Enrolling in the same room again switches the period, and
-`DELETE /api/presence/enroll/me/<room_id>` leaves it. A room without a schedule
-takes `"period_name": null`, meaning every period.
-
-Attendance over a range of dates (steps 46-49, `api/presence_report.py`): Teachers and Admins read a room's report
-(`GET /api/presence/rooms/<id>/report?from=YYYY-MM-DD&to=YYYY-MM-DD`, or with `&format=csv` for a spreadsheet), and any
-logged-in user reads their own (`GET /api/presence/attendance/me`). Only finished periods that someone tapped in, or that
-a Teacher or Admin started, are in a report, so a day when nobody tapped is missing rather than full of absences.
-
-#### Event system sequence
-
-Open [api/event.http](api/event.http). It walks through the Event Service top to bottom:
-authenticate as a Teacher or Admin, read the options, create a draft with the event front matter
-keys (pages#2089), publish it, set a notice, open registration and RSVP, start the event and
-check in with the code on the screen, check someone in by name, add a photo with its alt text
-and a YouTube link to the gallery, then complete and archive it, which makes it read only except
-for taking a file down. A few steps show refusals and their codes, such as a time the clocks
-skip (`no_such_time`) and the same video link twice (`link_taken`). Each heading says the status
-to expect. The uid and password are prompts, so nothing secret is in the file. It makes one
-event at `/events/events-demo/`, so run it once per database.
-
-A new database gets the event tables from `db.create_all()` (`./scripts/db_init.py` locally);
-an existing one gets them in place with `python scripts/db_upgrade.py`. Nothing is seeded:
-`generate_data()` runs on rebuilds, so a sample event would reach production.
+These are manual checks, not automated assertions. REST Client does not run
+all requests as an automated test sequence; a runner such as pytest or
+HTTPYac is needed for that.
 
 #### Manual user CRUD sequence
 
@@ -296,9 +243,45 @@ sign-up. Activating a Mentor covers the full 365 days; for other accounts a body
 `{"days": N}` sets how long (30 by default). The example
 retains `dob`, but the create endpoint currently ignores it.
 
-These are manual checks, not automated assertions. REST Client does not run
-all requests as an automated test sequence; a runner such as pytest or
-HTTPYac is needed for that.
+#### Event system sequence
+
+Open [api/event.http](api/event.http). It walks through the Event Service top to bottom:
+authenticate as a Teacher or Admin, read the options, create a draft with the event front matter
+keys (pages#2089), publish it, set a notice, open registration and RSVP, start the event and
+check in with the code on the screen, check someone in by name, add a photo with its alt text
+and a YouTube link to the gallery, then complete and archive it, which makes it read only except
+for taking a file down. A few steps show refusals and their codes, such as a time the clocks
+skip (`no_such_time`) and the same video link twice (`link_taken`). Each heading says the status
+to expect. The uid and password are prompts, so nothing secret is in the file. It makes one
+event at `/events/events-demo/`, so run it once per database.
+
+A new database gets the event tables from `db.create_all()` (`./scripts/db_init.py` locally);
+an existing one gets them in place with `python scripts/db_upgrade.py`. Nothing is seeded:
+`generate_data()` runs on rebuilds, so a sample event would reach production.
+
+#### Activity system sequence
+
+Open [activities/activities.http](activities/activities.http) to start a VR activity, complete it and read the lesson results.
+The walkthrough saves an attempt for the account you sign in with.
+
+#### Presence system sequence
+
+Open [api/presence.http](api/presence.http). It walks through the presence
+system top to bottom: authenticate as an Admin or Teacher, create a room and a
+schedule, register a tag, start a manual period, send taps as a reader would
+(including a duplicate and a bad key), and read the room's status. Reader
+requests prompt for the `RFID_API_KEY`; keep it out of the file. A fresh
+database needs `db.create_all()` (or `./scripts/db_init.py` locally), and
+`seed_schedules()` loads the starter schedule from `model/presence_schedules.json`.
+
+See [Presence and RFID](#presence-and-rfid) for card registration, enrollment and attendance reports in steps 22-49.
+
+### Automated checks
+
+Run `python scripts/verify/run_all.py` from the project root to run the `verify_*.py` checks.
+Use `python scripts/verify/run_all.py --list` to see the [available checks](scripts/README.md) without running them.
+
+## API Reference
 
 ### User Operations
 | Purpose | Correct Endpoint | What It Does |
@@ -309,34 +292,6 @@ HTTPYac is needed for that.
 | **Posts** | `/api/post/all` | Gets all social media posts |
 | **Create Post** | `/api/post` | Creates a new post |
 | **Gemini AI** | `/api/gemini` | Chat with AI assistant |
-
-### MicroBlog Operations
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/microblog` | Create new post |
-| GET | `/api/microblog` | Get posts (with filters) |
-| PUT | `/api/microblog` | Update post |
-| DELETE | `/api/microblog` | Delete post |
-
-**Query Parameters for GET:**
-- `?topicId=1` - Posts for specific topic
-- `?userId=123` - Posts by specific user  
-- `?search=flask` - Search content
-- `?limit=20` - Limit results
-
-### MicroBlog Interactions
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/microblog/reply` | Add reply to post |
-| POST | `/api/microblog/reaction` | Add reaction (👍, ❤️, etc.) |
-| DELETE | `/api/microblog/reaction` | Remove reaction |
-
-### Microblog Page Integration
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/microblog/page/<page_key>` | Get posts for specific page |
-| POST | `/api/microblog/topics/auto-create` | Auto-create topic for page |
-| GET | `/api/microblog/topics?pagePath=X` | Get topic by page path |
 
 ### Event Operations
 | Method | Endpoint | Who | Description |
@@ -432,12 +387,7 @@ newer (only the upload route raises its body limit; every other route keeps 5 MB
 `location /api/event/files` block in `nginx_flask_8587.conf` (`client_max_body_size 14m`). The
 three change together.
 
-**Deploying it.** The Event Service adds three tables and changes none, so after the deploy
-`python scripts/db_upgrade.py --check` says "In place" and `python scripts/db_upgrade.py` creates
-them (with `--backup-file` on production, see below). Uploads need two steps on the server: copy
-the `location /api/event/files` block into the Flask site's nginx file, then `nginx -t` and reload
-(without it nginx refuses any upload over about 0.75 MB), and rebuild the image so Flask 3.1 is
-installed. The S3 lines in `.env` are optional.
+See [Deploying the Event Service](#deploying-the-event-service) for the database and nginx steps.
 
 ### Activity Operations
 What a student did in an activity of an OCS lesson, such as a level of the VR game (`activities/`). The lesson page owns
@@ -453,10 +403,62 @@ tries, and a guest account is refused. [activities/activities.http](activities/a
 `lesson_id` is the lesson page's permalink. For another kind of activity, add a file to `activities/providers/` and name it
 in `PROVIDERS`. A result comes from the student's own computer, so it shows that they did the activity; it is not a grade.
 
-**Deploying it.** It adds one table, `activity_sessions`, and changes none, so after the deploy
-`python scripts/db_upgrade.py --check` says "In place" and `python scripts/db_upgrade.py` creates it (with `--backup-file`
-on production, see below). Until then these routes, `/api/export/all` and `scripts/db_migrate-prod2sqlite.py` fail, and
-everything else works.
+See [Deploying Activities](#deploying-activities) for the required database change.
+
+### Presence and RFID
+
+Step numbers refer to the [presence walkthrough](api/presence.http).
+
+People can register their own card (steps 22-26): a logged-in user opens a
+60-second claim for a room's reader (`POST /api/rfid/claims`), then taps a new
+card there, and the scan links it to them. If two people are registering at the
+same reader at once, nobody gets the card and both try again, so a card is never
+linked to the wrong person. Self-service is one card per person; replacing or
+removing a card stays with Teachers and Admins (`/api/rfid/tags`).
+
+Students enroll themselves in a room and one of its periods (steps 27-45): a
+logged-in user lists rooms with their periods (`GET /api/presence/enroll/rooms`),
+then picks one (`PUT /api/presence/enroll/me` with `{room_id, period_name}`).
+A room's periods are the block names of its schedule, so "Period 1" is one
+period even though it runs at different times on Wednesdays. During a scheduled
+period the room's status lists only the students enrolled in it, plus members
+Teachers and Admins added for every period; a manually started period (a demo)
+lists every member. Enrolling in the same room again switches the period, and
+`DELETE /api/presence/enroll/me/<room_id>` leaves it. A room without a schedule
+takes `"period_name": null`, meaning every period.
+
+Attendance over a range of dates (steps 46-49, `api/presence_report.py`): Teachers and Admins read a room's report
+(`GET /api/presence/rooms/<id>/report?from=YYYY-MM-DD&to=YYYY-MM-DD`, or with `&format=csv` for a spreadsheet), and any
+logged-in user reads their own (`GET /api/presence/attendance/me`). Only finished periods that someone tapped in, or that
+a Teacher or Admin started, are in a report, so a day when nobody tapped is missing rather than full of absences.
+
+### MicroBlog Operations
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/microblog` | Create new post |
+| GET | `/api/microblog` | Get posts (with filters) |
+| PUT | `/api/microblog` | Update post |
+| DELETE | `/api/microblog` | Delete post |
+
+**Query Parameters for GET:**
+- `?topicId=1` - Posts for specific topic
+- `?userId=123` - Posts by specific user
+- `?search=flask` - Search content
+- `?limit=20` - Limit results
+
+#### MicroBlog Interactions
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/microblog/reply` | Add reply to post |
+| POST | `/api/microblog/reaction` | Add reaction (👍, ❤️, etc.) |
+| DELETE | `/api/microblog/reaction` | Remove reaction |
+
+#### Microblog Page Integration
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/microblog/page/<page_key>` | Get posts for specific page |
+| POST | `/api/microblog/topics/auto-create` | Auto-create topic for page |
+| GET | `/api/microblog/topics?pagePath=X` | Get topic by page path |
 
 ### Feedback Operations
 | Method | Endpoint | Description |
@@ -469,15 +471,237 @@ everything else works.
 within the last minute (`DUPLICATE_WINDOW` in `model/feedback.py`) returns that saved feedback
 and opens no new GitHub issue. Double clicks used to open one issue per click.
 
-## Idea
+## Database Management Workflow with Scripts
 
-### Files and Directories in this Project
+Production runs on **MySQL (AWS RDS)**; local development runs on SQLite. Data moves
+between them over the admin-only `/api/export/*` endpoints, so **both sides must be
+running the same code** before you migrate.
+
+### Schema upgrades
+
+**Which path? Run `db_upgrade.py --check` first**
+
+After every deploy, `scripts/db_upgrade.py --check` compares the models with the live
+database and says which path the change needs, so nobody has to work it out:
+
+- **Up to date** (exit 0): nothing to do.
+- **In place** (exit 2): run `db_upgrade.py` without `--check`. It creates missing tables
+  and adds missing columns, and touches nothing else. Most changes are this one.
+- **Rebuild needed** (exit 3): it names the column and why, changes nothing, and prints
+  the [full workflow](#rebuilding-the-database) (pull, `db_init.py`, restore).
+
+Both paths share their steps in `scripts/db_schema.py`: the same comparison, the same
+rollback point, and the same check afterwards that the database matches the models. Only
+the change itself differs (`ALTER TABLE` vs. drop and reload). `db_init.py` also prints a
+note when the in-place upgrade would have been enough.
+
+```bash
+python scripts/db_upgrade.py --check                 # which path; prints the SQL
+python scripts/db_upgrade.py                         # backup, ALTER TABLE, create_all(), re-count every table
+python scripts/db_upgrade.py --fill users.active=1   # existing rows get 1, new rows the model default
+```
+
+A column is added with `ALTER TABLE ... ADD COLUMN` when existing rows can get a value:
+it allows NULL, or it has a fixed default (`default=0`, `default="User"`). Existing rows
+get NULL or that default. When they need something else, such as keeping current accounts
+active while new ones start inactive, pass `--fill table.column=value`. `--fill` also lets
+a NOT NULL column with no fixed default (e.g. `default=datetime.utcnow`) be added.
+
+A missing column that is a primary key, unique, a foreign key, or NOT NULL with no fixed
+default and no `--fill` needs the rebuild. Tables and columns the models no longer use are listed and left in place.
+
+On production the web container has no `mysqldump`, so take the dump on the host first and
+pass it in with `--backup-file`; the exact commands are in the migration runbook. A new
+column on an existing table breaks every query of that table until it exists, so run the
+upgrade right after `docker compose up -d --build`, with the dump already taken.
+`python scripts/verify/verify_db_upgrade.py` checks all of this on a throwaway database, for both
+paths, so the rarely used rebuild is tested every time the common one is.
+
+### Rebuilding the database
+
+Critically: step 5 runs `db_init.py` on production, which does a `drop_all()`. Anything
+not covered by the export/import endpoints is destroyed there and never comes back. The
+scripts now reconcile every table against `/api/export/counts` and exit non-zero on any
+shortfall -- do not ignore that.
+
+**The code deploy comes first, before the pull.** The pull script calls
+`/api/export/counts` and the leaderboard / skill-snapshot export endpoints, and none of
+them exist on production until you deploy. Deploying the code alone is non-destructive --
+the app only creates or drops tables when `db_init.py` is run explicitly -- so this is
+safe, and it is the only order in which the pull can verify itself.
+
+0. Be sure `ADMIN_UID` / `ADMIN_PASSWORD` in `.env` are the **production** admin
+   credentials. You will need a venv for the python scripts.
+
+1. Deploy the code to production (cockpit, `open/flask`), but **not** the schema:
+   ```bash
+   git pull
+   docker compose up -d --build
+   ```
+   Do not run `db_init.py` yet. Production keeps its current data and gains the new
+   endpoints.
+
+2. Confirm the endpoints are live: authenticate as the production admin and hit
+   `/api/export/counts`. It should return a count for every table below. Keep that
+   output -- it is your before-picture.
+
+3. Pull production data to local. This fetches every table, then compares local row
+   counts against production table by table:
+   ```bash
+   python scripts/db_migrate-prod2sqlite.py
+   ```
+   A non-zero exit means the pull was incomplete. Fix it before going further -- pushing
+   an incomplete pull back to production deletes the difference.
+
+4. TEST TEST TEST! Make sure your changes work correctly with the local DB. This is the
+   last point at which production is still intact.
+
+5. Update the schema on production:
+   ```bash
+   python scripts/db_init.py
+   ```
+   This takes a `mysqldump` to `instance/backups/` first and aborts if that fails, then
+   runs `drop_all()`, `create_all()` and the seed data. Note the dump path it prints.
+
+6. Push local data back to production:
+   ```bash
+   python scripts/db_restore-sqlite2prod.py
+   ```
+   This re-reads production's counts afterwards and reports any table that did not fully
+   transfer. Keep your local copy until it reports a clean reconciliation -- until then
+   your local database is the only complete copy of that data.
+
+### Tables covered by the migration
+
+`sections`, `users`, `topics`, `microblogs`, `posts`, `classrooms`, `feedback`, `study`,
+`personas`, `user_personas`, `leaderboard`, `elementary_leaderboard`, `skill_snapshots`,
+`activity_sessions`, plus the `user_sections` and `classroom_students` association rows.
+
+The presence system's tables travel together as one `presence` bundle
+(`/api/export/presence`, `/api/export/import/presence`, built in
+`model/presence_backup.py`): `presence_schedules`, `presence_schedule_blocks`,
+`presence_schedule_overrides`, `presence_rooms` (with `presence_room_members`),
+`rfid_tags`, `presence_periods`, `presence_events`, and `camera_checks`. Rows are matched
+by uid, room and schedule name, and event id, so a rebuild with new ids keeps every
+tag, period, and tap. Each room exports `members` (uid and `period_name`) next to
+`member_uids`; an older export with only `member_uids` imports them for every period. `rfid_card_claims` is deliberately not migrated: a claim lives
+for 60 seconds (see [Presence and RFID](#presence-and-rfid)), so there is nothing to keep across a rebuild.
+
+The Event Service's tables travel together as one `events` bundle (`/api/export/events`,
+`/api/export/import/events`, built in `model/event_backup.py`): `events`, `event_participants`
+and `event_files`. Events are matched by `page_path`, people by uid, stored files by their key,
+and hosted videos by event, group and link, so a rebuild with new ids keeps every RSVP, check-in
+and file. Only the rows move: the files themselves stay on the instance volume or in S3.
+
+**Adding a new model?** It must be added in three places or its data is lost on the next
+migration: `MIGRATED_MODELS` plus export/import endpoints in
+`api/data_export_import_api.py`, `EXPORT_ENDPOINTS` + a loader in
+`scripts/db_migrate-prod2sqlite.py`, and `IMPORT_ENDPOINTS` + a reader in
+`scripts/db_restore-sqlite2prod.py`. `/api/export/counts` is what catches the omission.
+
+### The full runbook
+
+The step-by-step production procedure -- with the gates, the rollback paths, and the audit
+of what was wrong with the old scripts -- lives at
+<https://pages.opencodingsociety.com/documentation/migration-runbook>. Read it before your
+first migration; this section is the summary.
+
+### Condensed DB/Schema update simple steps
+*(a copy of what's above, just condensed)*
+
+1. On production: `git pull`, then `docker compose up -d --build`. Do **not** run
+   `db_init.py` yet.
+
+2. Confirm `/api/export/counts` responds as the production admin.
+
+3. Pull production data to local: `python scripts/db_migrate-prod2sqlite.py` (must exit 0)
+
+4. Test your changes locally
+
+5. On production, update the schema: `python scripts/db_init.py`
+
+6. Push local changes to production: `python scripts/db_restore-sqlite2prod.py` (must exit 0)
+
+## Deployment
+
+- Contains capabilities for deployment and has been used with AWS, Ubuntu, Docker, docker-compose, and Nginx to `deploy a WSGI server`.
+
+### Docker instance ownership
+
+[Compose](docker-compose.yml) mounts the host's `./instance` at `/app/instance`,
+so the files Flask writes live on the host and survive rebuilds. The container
+runs as [appuser](Dockerfile), UID 1000, which is the `ubuntu` user on our
+hosts. **Everything in the host's `instance/` directory should be owned by
+UID 1000.** Rebuilding the image does not change the owner of host files.
+
+Before the Dockerfile added `USER appuser`, the container ran as root, so
+anything it created then, such as `data/` and `data/jokes.json`, is root-owned.
+Reads still work, but writes fail: a signed-in joke vote returns 503
+`storage_down` (the log shows `PermissionError` opening `jokes.json` with
+`r+`), and Event Service cannot create `data/events`.
+
+On the host, from the directory that contains `instance`, list anything with
+another owner and give the whole directory to UID 1000:
+
+```sh
+find instance ! -uid 1000 -ls
+sudo chown -R 1000:1000 instance
+```
+
+No restart is needed. To check as the web user, find the Flask container
+(`flask_open`, port 8587). These commands use Docker directly, even if Compose
+reports `no configuration file provided: not found`:
+
+```sh
+docker ps --format 'table {{.ID}}\t{{.Image}}\t{{.Ports}}\t{{.Names}}'
+web=WEB_CONTAINER_ID
+docker exec "$web" python -c 'with open("/app/instance/data/jokes.json", "r+"): print("Jokes file is writable")'
+```
+
+The check opens the file without writing a vote. Do not delete `jokes.json`
+(Flask would recreate it at startup and every vote would be lost), make files
+world-writable or run Flask as root.
+
+### Deploying the Event Service
+
+The Event Service adds three tables and changes none, so after the deploy
+`python scripts/db_upgrade.py --check` says "In place" and `python scripts/db_upgrade.py` creates
+them (with `--backup-file` on production, see [Schema upgrades](#schema-upgrades)). Uploads need two steps on the server: copy
+the `location /api/event/files` block into the Flask site's nginx file, then `nginx -t` and reload
+(without it nginx refuses any upload over about 0.75 MB), and rebuild the image so Flask 3.1 is
+installed. The S3 lines in `.env` are optional.
+
+### Deploying Activities
+
+The Activities API adds one table, `activity_sessions`, and changes none, so after the deploy
+`python scripts/db_upgrade.py --check` says "In place" and `python scripts/db_upgrade.py` creates it (with `--backup-file`
+on production, see [Schema upgrades](#schema-upgrades)). Until then the [activity routes](#activity-operations), `/api/export/all` and `scripts/db_migrate-prod2sqlite.py` fail, and
+everything else works.
+
+## Contributing and Security
+
+### Security check on pull requests
+
+Every pull request is scanned for committed keys, unescaped user text, unsafe handlers, vulnerable new dependencies and
+open routes. When the check fails, or to run it before you push, see [.github/security/README.md](.github/security/README.md).
+
+## Learning Resources
 
 The key files and directories in this project are in these online articles.
 
-[Python/Flask](https://pages.opencodingsociety.com/python/flask)
+- [Python/Flask](https://pages.opencodingsociety.com/python/flask)
+- [Legacy - Flask Intro](https://pages.opencodingsociety.com/flask-overview)
+- [Flask docs](docs/README.md): Jokes API, user API and user model walkthroughs.
 
-[Legacy - Flask Intro](https://pages.opencodingsociety.com/flask-overview)
+## Project History
+
+Developed iteratively since 2020, Flask has supported AP Computer Science Principles and Data Structures coursework. What began as a learning environment has evolved into a reusable backend for student projects, with authentication, database persistence, REST APIs, administrative interfaces, and deployment workflows.
+
+The project reflects OCS's approach to computer science education: students learn by building systems, examining how the pieces fit together, and extending working examples into their own applications. Contributions from students and educators have helped the project evolve, including former student Aiden Wu's work on authentication.
+
+- Used as starter code for student projects for `AP CSP 1 and 2` and `Data Structures 1` curriculum.
+- Used to teach key principles in learning the Python Flask programming environment.
+- Contains APIs to support `user authentication and cookies`, a great deal of which was contributed by Aiden Wu a former student in CSP.
 
 ### Implementation Summary
 
@@ -537,155 +761,3 @@ The key files and directories in this project are in these online articles.
 - Jinja2 variables usage is to isolate data and allow redefinitions of attributes in templates.  Observe "{% set variable = %}" syntax for definition and "{{ variable }}" for reference.
 - The base.html uses a combination of Bootstrap grid styling and custom CSS styling.  Grid styling in observation with the "<Col-3>" markers.  A Bootstrap Grid has a width of 12, thus four "Col-3" markers could fit on a Grid row.
 - A key purpose of this project is to embed links to other content.  The "href=" definition embeds hyperlinks into the rendered HTML.  The base.html file shows usage of "href={{github}}", the "{{github}}" is a Jinja2 variable.  Jinja2 variables are pre-processed by Python, a variable swap with value, before being sent to the browser.
-
-## Security check on pull requests
-
-Every pull request is scanned for committed keys, unescaped user text, unsafe handlers, vulnerable new dependencies and
-open routes. When the check fails, or to run it before you push, see [.github/security/README.md](.github/security/README.md).
-
-## Database Management Workflow with Scripts
-
-Production runs on **MySQL (AWS RDS)**; local development runs on SQLite. Data moves
-between them over the admin-only `/api/export/*` endpoints, so **both sides must be
-running the same code** before you migrate.
-
-Critically: step 5 runs `db_init.py` on production, which does a `drop_all()`. Anything
-not covered by the export/import endpoints is destroyed there and never comes back. The
-scripts now reconcile every table against `/api/export/counts` and exit non-zero on any
-shortfall -- do not ignore that.
-
-**The code deploy comes first, before the pull.** The pull script calls
-`/api/export/counts` and the leaderboard / skill-snapshot export endpoints, and none of
-them exist on production until you deploy. Deploying the code alone is non-destructive --
-the app only creates or drops tables when `db_init.py` is run explicitly -- so this is
-safe, and it is the only order in which the pull can verify itself.
-
-0. Be sure `ADMIN_UID` / `ADMIN_PASSWORD` in `.env` are the **production** admin
-   credentials. You will need a venv for the python scripts.
-
-1. Deploy the code to production (cockpit, `open/flask`), but **not** the schema:
-   ```bash
-   git pull
-   docker compose up -d --build
-   ```
-   Do not run `db_init.py` yet. Production keeps its current data and gains the new
-   endpoints.
-
-2. Confirm the endpoints are live: authenticate as the production admin and hit
-   `/api/export/counts`. It should return a count for every table below. Keep that
-   output -- it is your before-picture.
-
-3. Pull production data to local. This fetches every table, then compares local row
-   counts against production table by table:
-   ```bash
-   python scripts/db_migrate-prod2sqlite.py
-   ```
-   A non-zero exit means the pull was incomplete. Fix it before going further -- pushing
-   an incomplete pull back to production deletes the difference.
-
-4. TEST TEST TEST! Make sure your changes work correctly with the local DB. This is the
-   last point at which production is still intact.
-
-5. Update the schema on production:
-   ```bash
-   python scripts/db_init.py
-   ```
-   This takes a `mysqldump` to `instance/backups/` first and aborts if that fails, then
-   runs `drop_all()`, `create_all()` and the seed data. Note the dump path it prints.
-
-6. Push local data back to production:
-   ```bash
-   python scripts/db_restore-sqlite2prod.py
-   ```
-   This re-reads production's counts afterwards and reports any table that did not fully
-   transfer. Keep your local copy until it reports a clean reconciliation -- until then
-   your local database is the only complete copy of that data.
-
-### Which path? Run `db_upgrade.py --check` first
-
-After every deploy, `scripts/db_upgrade.py --check` compares the models with the live
-database and says which path the change needs, so nobody has to work it out:
-
-- **Up to date** (exit 0): nothing to do.
-- **In place** (exit 2): run `db_upgrade.py` without `--check`. It creates missing tables
-  and adds missing columns, and touches nothing else. Most changes are this one.
-- **Rebuild needed** (exit 3): it names the column and why, changes nothing, and prints
-  the full workflow above (pull, `db_init.py`, restore).
-
-Both paths share their steps in `scripts/db_schema.py`: the same comparison, the same
-rollback point, and the same check afterwards that the database matches the models. Only
-the change itself differs (`ALTER TABLE` vs. drop and reload). `db_init.py` also prints a
-note when the in-place upgrade would have been enough.
-
-```bash
-python scripts/db_upgrade.py --check                 # which path; prints the SQL
-python scripts/db_upgrade.py                         # backup, ALTER TABLE, create_all(), re-count every table
-python scripts/db_upgrade.py --fill users.active=1   # existing rows get 1, new rows the model default
-```
-
-A column is added with `ALTER TABLE ... ADD COLUMN` when existing rows can get a value:
-it allows NULL, or it has a fixed default (`default=0`, `default="User"`). Existing rows
-get NULL or that default. When they need something else, such as keeping current accounts
-active while new ones start inactive, pass `--fill table.column=value`. `--fill` also lets
-a NOT NULL column with no fixed default (e.g. `default=datetime.utcnow`) be added.
-
-A missing column that is a primary key, unique, a foreign key, or NOT NULL with no fixed
-default and no `--fill` needs the rebuild. Tables and columns the models no longer use are listed and left in place.
-
-On production the web container has no `mysqldump`, so take the dump on the host first and
-pass it in with `--backup-file`; the exact commands are in the migration runbook. A new
-column on an existing table breaks every query of that table until it exists, so run the
-upgrade right after `docker compose up -d --build`, with the dump already taken.
-`python scripts/verify/verify_db_upgrade.py` checks all of this on a throwaway database, for both
-paths, so the rarely used rebuild is tested every time the common one is.
-
-### Tables covered by the migration
-
-`sections`, `users`, `topics`, `microblogs`, `posts`, `classrooms`, `feedback`, `study`,
-`personas`, `user_personas`, `leaderboard`, `elementary_leaderboard`, `skill_snapshots`,
-`activity_sessions`, plus the `user_sections` and `classroom_students` association rows.
-
-The presence system's tables travel together as one `presence` bundle
-(`/api/export/presence`, `/api/export/import/presence`, built in
-`model/presence_backup.py`): `presence_schedules`, `presence_schedule_blocks`,
-`presence_schedule_overrides`, `presence_rooms` (with `presence_room_members`),
-`rfid_tags`, `presence_periods`, `presence_events`, and `camera_checks`. Rows are matched
-by uid, room and schedule name, and event id, so a rebuild with new ids keeps every
-tag, period, and tap. Each room exports `members` (uid and `period_name`) next to
-`member_uids`; an older export with only `member_uids` imports them for every period. `rfid_card_claims` is deliberately not migrated: a claim lives
-for 60 seconds (see below), so there is nothing to keep across a rebuild.
-
-The Event Service's tables travel together as one `events` bundle (`/api/export/events`,
-`/api/export/import/events`, built in `model/event_backup.py`): `events`, `event_participants`
-and `event_files`. Events are matched by `page_path`, people by uid, stored files by their key,
-and hosted videos by event, group and link, so a rebuild with new ids keeps every RSVP, check-in
-and file. Only the rows move: the files themselves stay on the instance volume or in S3.
-
-**Adding a new model?** It must be added in three places or its data is lost on the next
-migration: `MIGRATED_MODELS` plus export/import endpoints in
-`api/data_export_import_api.py`, `EXPORT_ENDPOINTS` + a loader in
-`scripts/db_migrate-prod2sqlite.py`, and `IMPORT_ENDPOINTS` + a reader in
-`scripts/db_restore-sqlite2prod.py`. `/api/export/counts` is what catches the omission.
-
-### The full runbook
-
-The step-by-step production procedure -- with the gates, the rollback paths, and the audit
-of what was wrong with the old scripts -- lives at
-<https://pages.opencodingsociety.com/documentation/migration-runbook>. Read it before your
-first migration; this section is the summary.
-
-### Condensed DB/Schema update simple steps
-*(a copy of what's above, just condensed)*
-
-1. On production: `git pull`, then `docker compose up -d --build`. Do **not** run
-   `db_init.py` yet.
-
-2. Confirm `/api/export/counts` responds as the production admin.
-
-3. Pull production data to local: `python scripts/db_migrate-prod2sqlite.py` (must exit 0)
-
-4. Test your changes locally
-
-5. On production, update the schema: `python scripts/db_init.py`
-
-6. Push local changes to production: `python scripts/db_restore-sqlite2prod.py` (must exit 0)
