@@ -187,6 +187,7 @@ def _for_kit(data, kit):
             changed["asks_school"] = False
         if not chosen.get("google_sign_in"):
             changed["google_verified_domains"] = []
+            changed["resets_by_student_check"] = False  # the check is a school Google sign-in
             changed.pop("google_signin_domains", None)
             changed.pop("google_prompt", None)
         types[type_id] = changed

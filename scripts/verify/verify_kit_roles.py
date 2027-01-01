@@ -73,7 +73,7 @@ def try_kit(kit):
     with app.app_context():
         db.engines[None] = create_engine(f"sqlite:///{os.path.join(folder, 'new.db')}")
     import main  # noqa: F401  registers every model and blueprint
-    from model import guest_window
+    from model import account_types, guest_window
     from model.persona import initPersonas, initPersonaUsers
     from model.user import User, initUsers
     app.config["TESTING"] = True
@@ -119,6 +119,8 @@ def try_kit(kit):
         guest_window.open_for(30)
     r = sign_up("zz_guest", accountType="guest")
     check(says("a guest signs up while the window is open"), r.status_code == 200 and account("zz_guest") == ("Guest", True), str((r.status_code, account("zz_guest"))))
+    check(says("only a kit with Google sign-in resets a member's password with the student check"),
+          account_types.resets_by_student_check("User") == bool(expected["school_and_google"]))
     member, mentor = sign_up("zz_member", accountType="student", idToken="from-google"), sign_up("zz_mentor", accountType="mentor")
     if members:
         by_google = bool(expected["school_and_google"])
